@@ -22,21 +22,25 @@
         <label>Taxa de administração <span class="campo"><input name="taxa" inputmode="decimal"><i>% no total</i></span></label>
         <label>Fundo de reserva <span class="campo"><input name="fundo" inputmode="decimal"><i>% no total</i></span></label>
         <label>Reajuste da carta <span class="campo"><input name="reajuste" inputmode="decimal"><i>% ao ano</i></span></label>
-        <label>Lance <span class="campo"><input name="lance" inputmode="decimal"><i>% da carta</i></span></label>
-        <label>Parte embutida no lance <span class="campo"><input name="embutido" inputmode="decimal"><i>% da carta</i></span></label>
+        <label>Lance <span class="campo"><input name="lance" inputmode="decimal"><i>%</i></span></label>
+        <label>Parte embutida no lance <span class="campo"><input name="embutido" inputmode="decimal"><i>%</i></span></label>
+        <label>O lance é calculado sobre <span class="campo"><select name="base"><option value="carta">a carta</option><option value="total">a carta + taxas</option></select></span></label>
         <label>O lance reduz <span class="campo"><select name="uso"><option value="prazo">o prazo</option><option value="parcela">a parcela</option></select></span></label>
+        <label>Seguro <span class="campo"><input name="seguro" inputmode="decimal"><i>% ao mês do que falta</i></span></label>
       </fieldset>
       <fieldset>
         <legend>Financiamento do mesmo bem</legend>
         <label>Juros <span class="campo"><input name="jurosAoAno" inputmode="decimal"><i>% ao ano</i></span></label>
         <label>Prazo <span class="campo"><input name="parcelasFinanciamento" inputmode="numeric"><i>meses</i></span></label>
         <label>Entrada <span class="campo"><input name="entrada" inputmode="decimal"><i>% do bem</i></span></label>
+        <label>Seguros <span class="campo"><input name="seguroFinanciamento" inputmode="decimal"><i>% ao mês do que falta</i></span></label>
       </fieldset>
       <fieldset>
         <legend>A sua situação</legend>
         <label>Gasto por mês até receber a carta, como aluguel <span class="campo"><i>R$</i><input name="esperaPorMes" inputmode="decimal"></span></label>
         <label>Quanto o seu dinheiro rende <span class="campo"><input name="rendimento" inputmode="decimal"><i>% ao ano</i></span></label>
       </fieldset>
+      <p class="acoes"><button type="button" id="link">Copiar link desta simulação</button> <button type="button" id="limpar">Voltar ao exemplo</button> <span id="copiado" role="status"></span></p>
       <p id="erros" class="erro" role="alert" hidden></p>
     </form>
 
@@ -66,7 +70,7 @@
       <section>
         <h2>O que esta conta não inclui</h2>
         <ul class="leitura">
-          <li>Seguro, taxa de cadastro, registro em cartório, impostos e a TR do financiamento.</li>
+          <li>Taxa de cadastro, registro em cartório, impostos e a TR do financiamento.</li>
           <li>A devolução do que sobrar do fundo de reserva no fim do grupo.</li>
           <li>O reajuste real, que segue um índice e muda todo ano. Aqui ele é fixo, e o preço do bem sobe junto com a carta.</li>
           <li>A chance de o seu lance vencer. Ela depende dos lances dos outros participantes.</li>

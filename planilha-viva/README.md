@@ -38,6 +38,8 @@ Abra http://localhost:4370. `npm test` roda os testes.
 - **`SE` e `SEERRO` recebem os argumentos sem calcular.** Por isso `=SE(A1=0;0;10/A1)` não dá erro quando `A1` é zero.
 - **`PROCV` só faz busca exata.** No Excel, esquecer o último argumento liga a busca aproximada, que erra em silêncio
   se a tabela não estiver em ordem. Pedir a aproximada aqui dá `#VALOR!`.
+- **`CONT.SE(A1:A50;"Ana*")` funciona como no Excel.** `*`, `?` e `~` valem em `CONT.SE`, `SOMASE`, `CONT.SES`, `SOMASES`,
+  `PROCV` e `CORRESP`. A comparação não usa expressão regular, que poderia travar a página com um padrão feito para isso.
 - **`ARRED(1,005;2)` dá 1,01.** Multiplicar por 100 e arredondar daria 1, por causa da forma como o computador guarda decimais.
 - **Um campo de texto de verdade fica sobre a célula atual.** Acento, teclado do celular e leitor de tela funcionam sem
   tratamento especial.
@@ -51,7 +53,7 @@ de fora e tudo fica guardado só no próprio navegador.
 
 ## Limites conhecidos
 
-- São 26 colunas, 60 linhas e 25 funções. Não há datas, formatação, gráficos nem arquivo `.xlsx`.
+- São 26 colunas, 60 linhas e 32 funções. Não há datas, formatação, gráficos nem arquivo `.xlsx`.
 - `2^3^2` dá 64 e `-2^2` dá 4, como no Excel. Outras linguagens dão 512 e -4.
 - Ao mover células para cima de outras, quem apontava para as cobertas passa a ver o conteúdo novo. O Excel daria `#REF!`.
 - Um intervalo só acompanha células movidas se for movido inteiro.

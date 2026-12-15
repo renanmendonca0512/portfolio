@@ -9,10 +9,11 @@ export const valorDoBem = ({ carta, embutido }) => carta * (1 - embutido);
 export function custoDoConsorcio(plano, contemplacao) {
   const { meses, recebido, ...resto } = simularConsorcio(plano, contemplacao);
   const desconto = 1 + taxaMensal(plano.rendimento);
-  let hoje = 0, parcelas = 0, espera = 0;
-  for (const { mes, parcela, lance } of meses) {
+  let hoje = 0, parcelas = 0, seguros = 0, espera = 0;
+  for (const { mes, parcela, seguro, lance } of meses) {
     parcelas += parcela;
-    hoje += (parcela + lance) / desconto ** mes;
+    seguros += seguro;
+    hoje += (parcela + seguro + lance) / desconto ** mes;
   }
   // Até receber a carta, a pessoa segue pagando aluguel ou outro gasto.
   for (let mes = 1; mes <= contemplacao; mes++) {
@@ -23,18 +24,20 @@ export function custoDoConsorcio(plano, contemplacao) {
   // Sem lance embutido, a carta vem maior do que o bem. O que sobra volta para a pessoa.
   const sobra = recebido.credito - cartaNoMes(plano, contemplacao) * (1 - plano.embutido);
   hoje -= sobra / desconto ** contemplacao;
-  return { ...resto, meses, recebido, parcelas, espera, sobra, desembolso: parcelas + recebido.lanceDoBolso + espera - sobra, hoje };
+  return { ...resto, meses, recebido, parcelas, seguros, espera, sobra, desembolso: parcelas + seguros + recebido.lanceDoBolso + espera - sobra, hoje };
 }
 
 export function custoDoFinanciamento(plano) {
   const valor = valorDoBem(plano);
   const financiamento = simularFinanciamento({
     valor, entrada: valor * plano.entrada, jurosAoAno: plano.jurosAoAno, parcelas: plano.parcelasFinanciamento,
+    seguro: plano.seguroFinanciamento,
   });
   const desconto = 1 + taxaMensal(plano.rendimento);
-  const hoje = financiamento.meses.reduce((soma, { mes, parcela }) => soma + parcela / desconto ** mes, financiamento.entrada);
+  const hoje = financiamento.meses.reduce((soma, { mes, parcela, seguro }) => soma + (parcela + seguro) / desconto ** mes, financiamento.entrada);
   const parcelas = financiamento.parcela * financiamento.meses.length;
-  return { ...financiamento, valor, parcelas, desembolso: financiamento.entrada + parcelas, hoje };
+  const seguros = financiamento.meses.reduce((soma, { seguro }) => soma + seguro, 0);
+  return { ...financiamento, valor, parcelas, seguros, desembolso: financiamento.entrada + parcelas + seguros, hoje };
 }
 
 // Ninguém sabe o mês da contemplação. Em vez de escolher um, calcula todos.
@@ -70,6 +73,8 @@ export const CAMPOS = {
   reajuste: [0, 30, true, 'O reajuste'],
   lance: [0, 100, true, 'O lance'],
   embutido: [0, 60, true, 'O lance embutido'],
+  seguro: [0, 1, true, 'O seguro do consórcio'],
+  seguroFinanciamento: [0, 1, true, 'O seguro do financiamento'],
   esperaPorMes: [0, 100_000, false, 'O gasto enquanto espera'],
   jurosAoAno: [0, 100, true, 'Os juros do financiamento'],
   parcelasFinanciamento: [1, 420, false, 'O prazo do financiamento'],
@@ -79,7 +84,7 @@ export const CAMPOS = {
 
 // Recebe os textos da tela. Devolve o plano, ou os erros por campo.
 export function lerPlano(textos) {
-  const plano = { uso: textos.uso === 'parcela' ? 'parcela' : 'prazo' }, erros = {};
+  const plano = { uso: textos.uso === 'parcela' ? 'parcela' : 'prazo', base: textos.base === 'total' ? 'total' : 'carta' }, erros = {};
   for (const [campo, [minimo, maximo, percentual, nome]] of Object.entries(CAMPOS)) {
     const n = lerNumero(String(textos[campo] ?? ''));
     const inteiro = campo === 'prazo' || campo === 'parcelasFinanciamento';
@@ -89,7 +94,16 @@ export function lerPlano(textos) {
     else plano[campo] = percentual ? n / 100 : n;
   }
   if (plano.embutido > plano.lance) erros.embutido = 'O embutido é uma parte do lance, então não pode ser maior que ele.';
-  return Object.keys(erros).length ? { erros } : { plano };
+  if (Object.keys(erros).length) return { erros };
+  // As contas são todas em % da carta. Há administradoras que calculam o lance sobre a carta mais
+  // as taxas: ali, 30% de lance com 20% de taxas são 36% da carta.
+  if (plano.base === 'total') {
+    const total = 1 + plano.taxa + plano.fundo;
+    plano.lance *= total;
+    plano.embutido *= total;
+    if (plano.embutido > 0.9) return { erros: { embutido: 'Com as taxas, o embutido passa de 90% da carta, e quase não sobraria crédito.' } };
+  }
+  return { plano };
 }
 
 // "300.000", "300000" e "0,5" valem. "1.5" não: o ponto separa milhares.
@@ -99,6 +113,14 @@ export function lerNumero(texto) {
 }
 
 export const EXEMPLO = {
-  carta: '300.000', prazo: '180', taxa: '18', fundo: '2', reajuste: '5', lance: '30', embutido: '15', uso: 'prazo',
+  carta: '300.000', prazo: '180', taxa: '18', fundo: '2', reajuste: '5', lance: '30', embutido: '15', uso: 'prazo', base: 'carta', seguro: '0', seguroFinanciamento: '0',
   esperaPorMes: '1.200', jurosAoAno: '12', parcelasFinanciamento: '360', entrada: '20', rendimento: '9',
 };
+
+// A simulação cabe no endereço, depois do #. Essa parte fica no navegador: não é enviada a servidor nenhum.
+const NOMES = Object.keys(EXEMPLO);
+export const paraEndereco = (textos) => new URLSearchParams(NOMES.map((nome) => [nome, String(textos[nome] ?? '')])).toString();
+export function doEndereco(hash) {
+  const lido = new URLSearchParams(hash.replace(/^#/, ''));
+  return { ...EXEMPLO, ...Object.fromEntries(NOMES.filter((nome) => lido.has(nome)).map((nome) => [nome, lido.get(nome).slice(0, 20)])) };
+}

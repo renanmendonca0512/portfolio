@@ -21,6 +21,9 @@ Abra http://localhost:4390. `npm test` roda os testes.
   reajustada, e a parcela sobe junto.
 - **Lance:** abate do que falta pagar e reduz o prazo ou a parcela. A parte embutida sai da própria carta, então o crédito
   recebido fica menor.
+- **Base do lance:** sobre a carta, ou sobre a carta mais as taxas, conforme a administradora. A escolha muda o resultado:
+  com 20% de taxas, um lance de 30% sobre o total equivale a 36% da carta.
+- **Seguro:** opcional nos dois lados, em % ao mês do que falta pagar.
 - **Financiamento:** tabela Price, com parcela fixa.
 - **Custo em dinheiro de hoje:** quanto seria preciso ter guardado agora, rendendo a taxa informada, para fazer todos os
   pagamentos. Somar parcelas de 15 anos com parcelas de 30 anos não diz qual caminho é mais barato.
@@ -41,14 +44,16 @@ Os testes conferem casos resolvidos na mão e propriedades que sempre valem:
   se a contemplação vier sem lance embutido, a sobra da carta é descontada do custo.
 - **Esperar custa.** Quem faz consórcio para sair do aluguel segue pagando aluguel até a contemplação. Sem essa linha, o
   consórcio pareceria melhor do que é.
+- **O link guarda a simulação depois do `#`.** Essa parte do endereço não é enviada ao servidor. Quem recebe o link vê os
+  mesmos números.
 - **No fim do plano não há lance a dar.** O lance é limitado ao que ainda falta pagar.
 
 ## Limites conhecidos
 
-- Não inclui seguro, cartório, impostos, TR nem a devolução do fundo de reserva.
+- Não inclui cartório, impostos, TR nem a devolução do fundo de reserva.
 - O reajuste é fixo, e o preço do bem sobe junto com a carta.
 - Não calcula a chance de o lance vencer, que depende dos outros participantes.
-- O lance é um percentual da carta. Há administradoras que calculam sobre a carta mais as taxas.
+- O seguro é uma taxa fixa por mês sobre o que falta pagar. Cada contrato tem a sua regra, e o exemplo começa com zero.
 
 ## Pastas
 

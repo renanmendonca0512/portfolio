@@ -85,3 +85,7 @@ summary { cursor: pointer; }
   .campo i { padding: 0 .45rem; font-size: .85rem; }
   .campo input { font-size: 16px; padding-inline: .45rem; }
 }
+
+.acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: .8rem; }
+button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--linha); border-radius: 4px; padding: .35rem .8rem; cursor: pointer; }
+button:hover { background: var(--fundo-2); }

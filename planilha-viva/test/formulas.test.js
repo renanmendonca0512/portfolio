@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { NOMES } from '../src/funcoes.js';
 import { ajustar } from '../src/lexico.js';
 import { Planilha } from '../src/planilha.js';
 import { ehErro, mostrar } from '../src/valores.js';
@@ -37,6 +39,12 @@ const casos = {
     '=CONT.SE(A1:A3;">=20")': 2, '=CONT.SE(B1:B3;"ANA")': 2, '=CONT.SE(A1:A5;10)': 1, '=CONT.SE(B1:B3;"<>ana")': 1,
     '=SOMASE(B1:B3;"ana";A1:A3)': 40, '=SOMASE(A1:A3;">10")': 50,
     '=PROCV(20;A1:B3;2;FALSO)': 'Bruno', '=PROCV(20;A1:B3;2)': 'Bruno', '=SOMA(C1:C3)': 4.1,
+    '=CONT.SE(B1:B3;"an*")': 2, '=CONT.SE(B1:B3;"?na")': 2, '=CONT.SE(B1:B3;"*n*")': 3, '=CONT.SE(B1:B3;"<>an*")': 1, '=CONT.SE(A1:A5;"*")': 1,
+    '=CONT.SE(B1:B3;"a~*")': 0, '=SOMASE(B1:B3;"*a";A1:A3)': 40, '=PROCV("br*";B1:C3;2)': 2.5,
+    '=CONT.SES(B1:B3;"ana";A1:A3;">10")': 1, '=SOMASES(A1:A3;B1:B3;"an*";C1:C3;"<1")': 30, '=SOMASES(A1:A3;B1:B3;"x")': 0,
+    '=CORRESP("bruno";B1:B3)': 2, '=CORRESP(30;A1:A3;0)': 3, '=ÍNDICE(A1:B3;2;2)': 'Bruno', '=INDICE(A1:A3;3)': 30, '=ÍNDICE(A1:C1;3)': 1.5,
+    '=ÍNDICE(A1:A3;CORRESP("Bruno";B1:B3))': 20, '=ESQUERDA("consórcio";4)': 'cons', '=ESQUERDA("abc")': 'a', '=DIREITA(1234;2)': '34', '=DIREITA("abc";0)': '',
+    '=EXT.TEXTO("11987654321";3;5)': '98765', '=EXT.TEXTO("abc";9;2)': '', '=ARRUMAR("  Ana   Lima ")': 'Ana Lima',
   },
   erros: {
     '=1/0': '#DIV/0!', '=A6+1': '#DIV/0!', '=SOMA(A1:A6)': '#DIV/0!', '=MÉDIA(A4:A5)': '#DIV/0!', '=MOD(1;0)': '#DIV/0!',
@@ -44,6 +52,8 @@ const casos = {
     '=SE(1)': '#VALOR!', '=ABS(1;2)': '#VALOR!', '=AA1': '#REF!', '=A61': '#REF!', '=SOMA(A1:A99)': '#REF!', '=#REF!+1': '#REF!',
     '=PROCV("x";A1:B3;2)': '#N/D', '=PROCV(10;A1:B3;5)': '#VALOR!', '=PROCV(10;A1:B3;2;VERDADEIRO)': '#VALOR!',
     '=RAIZ(-1)': '#NÚM!', '=10^400': '#NÚM!', '=Z60': '#CICLO!', '=SOMASE(A1:A3;1;B1:B2)': '#VALOR!',
+    '=SOMASES(A1:A3;B1:B2;"x")': '#VALOR!', '=CONT.SES(A1:A3;1;B1:B3)': '#VALOR!', '=CORRESP("x";B1:B3)': '#N/D', '=CORRESP(10;A1:A3;1)': '#VALOR!',
+    '=ÍNDICE(A1:B3;4;1)': '#REF!', '=ÍNDICE(A1:B3;0;1)': '#VALOR!', '=ESQUERDA("a";-1)': '#VALOR!', '=EXT.TEXTO("a";0;1)': '#VALOR!', '=ESQUERDA(A6)': '#DIV/0!',
   },
 };
 for (const [grupo, lista] of Object.entries(casos)) {
@@ -83,6 +93,30 @@ test('fórmula feita para travar é recusada sem travar', () => {
     assert.equal(conta(formula), '#ERRO!');
     assert.ok(performance.now() - inicio < 500);
   }
+});
+
+// Uma expressão regular faz a mesma coisa de outro jeito. Padrões curtos, sorteados.
+test('curingas: 3.000 padrões sorteados dão o mesmo que uma expressão regular', () => {
+  let semente = 5;
+  const inteiro = (n) => { semente = (semente * 48_271) % 2_147_483_647; return semente % n; };
+  const sortear = (letras, maximo) => Array.from({ length: inteiro(maximo + 1) }, () => letras[inteiro(letras.length)]).join('');
+  for (let i = 0; i < 3_000; i++) {
+    const texto = sortear('ab', 8), padrao = `${sortear('ab*?', 6)}*`;
+    const certo = new RegExp(`^${padrao.replaceAll('*', '.*').replaceAll('?', '.')}$`).test(texto);
+    // O texto começa com "=" na fórmula, e não na célula: assim "" também é testado.
+    assert.equal(conta(`=CONT.SE(A1;"${padrao}")`, { A1: `="${texto}"` }), Number(certo), `${texto} com ${padrao}`);
+  }
+});
+
+test('curinga feito para travar responde na hora', () => {
+  const inicio = performance.now();
+  assert.equal(conta(`=CONT.SE(A1;"${'*a'.repeat(200)}b")`, { A1: 'a'.repeat(1_500) }), 0);
+  assert.ok(performance.now() - inicio < 500);
+});
+
+test('o número de funções no README é o verdadeiro', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, new RegExp(`${NOMES.length} funções`));
 });
 
 test('nomes do JavaScript não são funções da planilha', () => {

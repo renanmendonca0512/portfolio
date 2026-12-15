@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EXEMPLO, cenarios, comparar, custoDoConsorcio, custoDoFinanciamento, lerNumero, lerPlano, valorDoBem } from '../src/comparar.js';
+import { EXEMPLO, cenarios, comparar, custoDoConsorcio, custoDoFinanciamento, doEndereco, lerNumero, lerPlano, paraEndereco, valorDoBem } from '../src/comparar.js';
 import { parcelaPrice, simularConsorcio, simularFinanciamento, taxaMensal } from '../src/consorcio.js';
 
 const perto = (a, b, folga = 1e-6) => assert.ok(Math.abs(a - b) <= folga, `${a} deveria ser ${b}`);
@@ -112,6 +112,41 @@ test('a leitura diz até que mês compensa, e o limite é exato', () => {
   assert.ok(porMes[leitura.mes].hoje >= financiamento.hoje);
   assert.equal(comparar({ ...plano, esperaPorMes: 0, jurosAoAno: 0.5 }).leitura.tipo, 'todos');
   assert.equal(comparar({ ...plano, jurosAoAno: 0, esperaPorMes: 5_000 }).leitura.tipo, 'nenhum');
+});
+
+test('lance sobre a carta mais taxas é o mesmo que um lance maior sobre a carta', () => {
+  const textos = { ...EXEMPLO, taxa: '18', fundo: '2', lance: '30', embutido: '10' };
+  const { plano } = lerPlano({ ...textos, base: 'total' });
+  perto(plano.lance, 0.36);
+  perto(plano.embutido, 0.12);
+  // 30% sobre 360.000 são 108.000. Sobre os 300.000 da carta, seriam 90.000.
+  perto(simularConsorcio(plano, 1).recebido.lanceTotal, 108_000, 1e-6);
+  perto(simularConsorcio(lerPlano(textos).plano, 1).recebido.lanceTotal, 90_000, 1e-6);
+  const igual = lerPlano({ ...textos, lance: '36', embutido: '12' }).plano;
+  perto(custoDoConsorcio(plano, 40).hoje, custoDoConsorcio(igual, 40).hoje, 1e-6);
+  assert.match(lerPlano({ ...textos, taxa: '60', lance: '100', embutido: '60', base: 'total' }).erros.embutido, /90%/);
+});
+
+test('seguro incide sobre o que falta pagar, nos dois lados', () => {
+  const plano = com({ seguro: 0.001, seguroFinanciamento: 0.001, jurosAoAno: 0 });
+  const c = custoDoConsorcio(plano, 100), f = custoDoFinanciamento(plano);
+  perto(c.meses[0].seguro, 144); // 144.000 × 0,1%
+  perto(c.meses.at(-1).seguro, 1.44);
+  // Saldo que cai em linha reta: 0,1% × 1.440 × (100 + 99 + ... + 1).
+  perto(c.seguros, 0.001 * 1_440 * 5_050);
+  perto(f.seguros, 0.001 * 960 * 5_050);
+  perto(c.hoje, 144_000 + c.seguros, 1e-6);
+  perto(f.desembolso, 120_000 + f.seguros, 1e-6);
+  perto(custoDoConsorcio(SIMPLES, 100).seguros, 0);
+});
+
+test('o link guarda a simulação e ignora o que não conhece', () => {
+  const textos = { ...EXEMPLO, carta: '85.000', lance: '12,5', uso: 'parcela', base: 'total' };
+  assert.deepEqual(doEndereco(`#${paraEndereco(textos)}`), textos);
+  assert.deepEqual(doEndereco(''), EXEMPLO);
+  const estranho = doEndereco('#carta=<b>1</b>&__proto__=x&outro=1');
+  assert.deepEqual(Object.keys(estranho), Object.keys(EXEMPLO));
+  assert.ok(lerPlano(estranho).erros.carta);
 });
 
 test('cenários ficam dentro do prazo', () => {

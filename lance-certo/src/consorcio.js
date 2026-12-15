@@ -8,7 +8,7 @@ export const cartaNoMes = ({ carta, reajuste }, mes) => carta * (1 + reajuste) *
 
 // `contemplacao` é o mês em que a cota é contemplada. Taxas em decimal: 0.18 é 18%.
 export function simularConsorcio(plano, contemplacao) {
-  const { prazo, taxa, fundo, lance, embutido, uso } = plano;
+  const { prazo, taxa, fundo, lance, embutido, uso, seguro = 0 } = plano;
   const total = 1 + taxa + fundo;
   const fatiaInicial = total / prazo;
   let saldo = total, fatia = fatiaInicial;
@@ -19,7 +19,8 @@ export function simularConsorcio(plano, contemplacao) {
     const carta = cartaNoMes(plano, mes);
     const paga = Math.min(fatia, saldo);
     saldo -= paga;
-    const linha = { mes, carta, parcela: paga * carta, lance: 0 };
+    // O seguro incide sobre o que falta pagar no começo do mês.
+    const linha = { mes, carta, parcela: paga * carta, seguro: (saldo + paga) * carta * seguro, lance: 0 };
     if (mes === contemplacao) {
       // No fim do plano pode faltar pagar menos do que o lance. Aí ele é só o que falta.
       const dado = Math.min(lance, Math.max(0, saldo));
@@ -42,15 +43,15 @@ export function parcelaPrice(valor, juros, parcelas) {
   return juros === 0 ? valor / parcelas : (valor * juros) / (1 - (1 + juros) ** -parcelas);
 }
 
-export function simularFinanciamento({ valor, entrada, jurosAoAno, parcelas }) {
+export function simularFinanciamento({ valor, entrada, jurosAoAno, parcelas, seguro = 0 }) {
   const juros = taxaMensal(jurosAoAno);
   const financiado = valor - entrada;
   const parcela = parcelaPrice(financiado, juros, parcelas);
   let saldo = financiado;
   const meses = Array.from({ length: parcelas }, (_, i) => {
-    const doMes = saldo * juros;
+    const doMes = saldo * juros, doSeguro = saldo * seguro;
     saldo -= parcela - doMes;
-    return { mes: i + 1, parcela, juros: doMes, saldo: Math.max(0, saldo) };
+    return { mes: i + 1, parcela, juros: doMes, seguro: doSeguro, saldo: Math.max(0, saldo) };
   });
   return { entrada, financiado, juros, parcela, meses };
 }
