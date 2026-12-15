@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Planilha Viva</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+  <script type="module" src="pagina/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Planilha Viva</h1>
+    <div class="acoes">
+      <button type="button" id="desfazer">Desfazer</button>
+      <button type="button" id="refazer">Refazer</button>
+      <button type="button" id="exemplo">Voltar ao exemplo</button>
+      <button type="button" id="limpar">Limpar tudo</button>
+    </div>
+  </header>
+
+  <div class="barra">
+    <output id="endereco" for="formula"></output>
+    <input id="formula" aria-label="Conteúdo da célula" autocomplete="off" spellcheck="false">
+  </div>
+  <p id="explicacao" aria-live="polite"></p>
+
+  <div id="grade"></div>
+
+  <footer>
+    <p id="situacao" aria-live="polite"></p>
+    <p class="legenda"><span class="amostra usada"></span>usadas por esta célula <span class="amostra dependente"></span>usam esta célula</p>
+    <details>
+      <summary>Funções e atalhos</summary>
+      <p id="funcoes"></p>
+      <p>Separe os valores com ponto e vírgula e use vírgula nos decimais. O cifrão prende a referência ao copiar: $B$1.</p>
+      <p>Enter confirma e desce. Tab confirma e vai para o lado. Esc cancela. F2 edita. Shift com as setas seleciona. Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z e Ctrl+Y funcionam.</p>
+    </details>
+  </footer>
+</body>
+</html>

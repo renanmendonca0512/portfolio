@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Confere Planilha</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+  <script type="module" src="pagina/app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Confere Planilha</h1>
+    <p class="leitura">Acha duplicados, CPF inválido, telefone fora do padrão e datas trocadas num cadastro em CSV. Você decide o que corrigir. O arquivo não sai do seu computador, e o original não é alterado.</p>
+
+    <div class="abrir" id="abrir">
+      <label class="botao">Abrir um CSV<input type="file" id="arquivo" accept=".csv,.txt,.tsv"></label>
+      <button type="button" id="exemplo">Usar o exemplo</button>
+      <span class="apoio">ou solte o arquivo aqui</span>
+    </div>
+    <p id="erro" class="erro" role="alert" hidden></p>
+
+    <div id="resultado" hidden>
+      <section>
+        <h2 id="nome"></h2>
+        <p class="apoio" id="medidas"></p>
+        <details>
+          <summary>O que há em cada coluna</summary>
+          <p class="apoio leitura">O tipo foi descoberto pelo conteúdo. Troque se estiver errado.</p>
+          <div id="colunas"></div>
+          <label>Considerar que hoje é <input type="date" id="hoje"></label>
+        </details>
+      </section>
+
+      <section>
+        <h2>Correções prontas</h2>
+        <div id="correcoes"></div>
+      </section>
+      <section>
+        <h2>Só você pode resolver</h2>
+        <p class="apoio leitura">O programa não inventa dado. Estes ficam como estão e saem no relatório com o número da linha.</p>
+        <div id="revisar"></div>
+      </section>
+
+      <div class="rodape">
+        <p id="resumo" aria-live="polite"></p>
+        <button type="button" id="baixar" class="principal">Baixar corrigido</button>
+        <button type="button" id="relatorio">Baixar relatório</button>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

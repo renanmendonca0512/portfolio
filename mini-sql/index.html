@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- connect-src 'self': mesmo que algo desse errado, a página não consegue mandar dados para fora. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Mini SQL</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+  <script type="module" src="pagina/app.js"></script>
+</head>
+<body>
+  <aside>
+    <h1>Mini SQL</h1>
+    <p class="apoio">Consulte planilhas CSV com SQL. O interpretador é próprio, sem bibliotecas, e os arquivos não saem do seu computador.</p>
+
+    <h2>Tabelas</h2>
+    <div id="tabelas"></div>
+    <label class="botao">Abrir CSV<input type="file" id="arquivos" accept=".csv,text/csv" multiple></label>
+    <p class="apoio miudo">Ou arraste para qualquer lugar da página.</p>
+
+    <h2>Exemplos</h2>
+    <ul id="exemplos"></ul>
+  </aside>
+
+  <main>
+    <label for="sql" class="apoio">Consulta</label>
+    <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="10000"></textarea>
+    <div class="acoes">
+      <button type="button" id="rodar" class="principal" disabled>Rodar</button>
+      <kbd>Ctrl + Enter</kbd>
+      <span id="situacao" role="status"></span>
+      <button type="button" id="csv" hidden>Baixar CSV</button>
+    </div>
+    <div id="erro" role="alert" hidden></div>
+
+    <div id="saida" hidden>
+      <div class="abas" role="tablist" aria-label="O que mostrar">
+        <button type="button" role="tab" data-aba="resultado">Resultado</button>
+        <button type="button" role="tab" data-aba="plano">Passo a passo</button>
+        <button type="button" role="tab" data-aba="arvore">Árvore</button>
+        <button type="button" role="tab" data-aba="tokens">Tokens</button>
+      </div>
+      <p class="apoio" id="explicacao"></p>
+      <div id="painel" role="tabpanel" tabindex="0"></div>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Fila Justa</title>
+  <link rel="stylesheet" href="estilo.css">
+  <script type="module" src="entrar.js"></script>
+</head>
+<body class="pagina-entrar">
+  <main>
+    <h1>Fila Justa</h1>
+    <p class="apoio">Distribui os leads que chegam entre os consultores.</p>
+    <form id="entrar" method="post">
+      <label for="email">E-mail</label>
+      <input id="email" name="email" type="email" autocomplete="username" required maxlength="200">
+      <label for="senha">Senha</label>
+      <input id="senha" name="senha" type="password" autocomplete="current-password" required maxlength="200">
+      <p class="erro" id="erro" role="alert"></p>
+      <button class="principal">Entrar</button>
+    </form>
+    <p class="apoio miudo">Demonstração com dados fictícios. Os acessos estão no README.</p>
+  </main>
+</body>
+</html>

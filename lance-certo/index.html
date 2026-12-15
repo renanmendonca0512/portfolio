@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Lance Certo</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+  <script type="module" src="pagina/app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Lance Certo</h1>
+    <p class="leitura">Consórcio ou financiamento? Depende de quando a contemplação vem, e isso ninguém sabe. Aqui a conta é feita para todos os meses possíveis.</p>
+    <p class="aviso leitura"><strong>Isto é uma simulação, e não uma oferta.</strong> As taxas são exemplos, e nenhum lance garante contemplação. Os valores reais estão no contrato.</p>
+
+    <form id="plano" novalidate>
+      <fieldset>
+        <legend>Consórcio</legend>
+        <label>Valor da carta <span class="campo"><i>R$</i><input name="carta" inputmode="decimal"></span></label>
+        <label>Prazo <span class="campo"><input name="prazo" inputmode="numeric"><i>meses</i></span></label>
+        <label>Taxa de administração <span class="campo"><input name="taxa" inputmode="decimal"><i>% no total</i></span></label>
+        <label>Fundo de reserva <span class="campo"><input name="fundo" inputmode="decimal"><i>% no total</i></span></label>
+        <label>Reajuste da carta <span class="campo"><input name="reajuste" inputmode="decimal"><i>% ao ano</i></span></label>
+        <label>Lance <span class="campo"><input name="lance" inputmode="decimal"><i>% da carta</i></span></label>
+        <label>Parte embutida no lance <span class="campo"><input name="embutido" inputmode="decimal"><i>% da carta</i></span></label>
+        <label>O lance reduz <span class="campo"><select name="uso"><option value="prazo">o prazo</option><option value="parcela">a parcela</option></select></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Financiamento do mesmo bem</legend>
+        <label>Juros <span class="campo"><input name="jurosAoAno" inputmode="decimal"><i>% ao ano</i></span></label>
+        <label>Prazo <span class="campo"><input name="parcelasFinanciamento" inputmode="numeric"><i>meses</i></span></label>
+        <label>Entrada <span class="campo"><input name="entrada" inputmode="decimal"><i>% do bem</i></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>A sua situação</legend>
+        <label>Gasto por mês até receber a carta, como aluguel <span class="campo"><i>R$</i><input name="esperaPorMes" inputmode="decimal"></span></label>
+        <label>Quanto o seu dinheiro rende <span class="campo"><input name="rendimento" inputmode="decimal"><i>% ao ano</i></span></label>
+      </fieldset>
+      <p id="erros" class="erro" role="alert" hidden></p>
+    </form>
+
+    <div id="resultado">
+      <section>
+        <h2 id="leitura" aria-live="polite"></h2>
+        <p class="apoio leitura">Custo em dinheiro de hoje: quanto seria preciso ter guardado agora, rendendo a taxa informada, para fazer todos os pagamentos e ficar com o bem.</p>
+        <div class="legenda"><span><i class="chave consorcio"></i>Consórcio</span><span><i class="chave financiamento"></i>Financiamento</span></div>
+        <div id="grafico"></div>
+      </section>
+
+      <section>
+        <h2>Três contemplações possíveis</h2>
+        <div class="rolagem" id="cenarios"></div>
+      </section>
+
+      <section>
+        <h2>As contas, com os seus números</h2>
+        <label class="escolha">Contemplação <select id="cenario"></select></label>
+        <div id="formulas"></div>
+        <details>
+          <summary>Ver ano a ano</summary>
+          <div class="rolagem" id="anos"></div>
+        </details>
+      </section>
+
+      <section>
+        <h2>O que esta conta não inclui</h2>
+        <ul class="leitura">
+          <li>Seguro, taxa de cadastro, registro em cartório, impostos e a TR do financiamento.</li>
+          <li>A devolução do que sobrar do fundo de reserva no fim do grupo.</li>
+          <li>O reajuste real, que segue um índice e muda todo ano. Aqui ele é fixo, e o preço do bem sobe junto com a carta.</li>
+          <li>A chance de o seu lance vencer. Ela depende dos lances dos outros participantes.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <div id="dica" role="tooltip" hidden></div>
+</body>
+</html>

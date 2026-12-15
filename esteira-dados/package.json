@@ -1,0 +1,17 @@
+{
+  "name": "esteira-dados",
+  "version": "1.0.0",
+  "description": "Importação de CSV para PostgreSQL que retoma de onde parou, sem perder nem duplicar linhas.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "esteira": "node --env-file-if-exists=.env src/cli.js",
+    "demonstracao": "node scripts/demonstracao.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "pg": "^8.23.1"
+  }
+}

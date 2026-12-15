@@ -1,0 +1,7 @@
+CONTINUAR.md
+node_modules/
+dados/banco*
+*.db
+*.db-wal
+*.db-shm
+.env

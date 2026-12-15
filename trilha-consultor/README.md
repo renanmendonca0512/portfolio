@@ -1,0 +1,86 @@
+# Trilha do Consultor
+
+Treinamentos curtos com quiz para quem vende consórcio. O gestor vê onde a equipe erra, e a direção vê
+se o treinamento **mudou as vendas de verdade**. Node.js, SQLite e JavaScript puro na tela.
+
+Pessoas, vendas e resultados são fictícios e gerados pelo próprio projeto.
+
+## Como rodar
+
+Precisa do Node.js 22.13 ou mais novo. O SQLite já vem com ele.
+
+```
+npm install
+npm run popular
+npm start
+```
+
+Abra http://localhost:4330. A senha de demonstração é `trilha-demo`.
+
+| E-mail | Perfil | O que faz |
+|---|---|---|
+| `consultor@exemplo.test` | Consultor | Lê as aulas e responde os quizzes |
+| `gestor@exemplo.test` | Gestor da unidade Norte | Acompanha a própria equipe |
+| `admin@exemplo.test` | Admin | Vê todas as equipes, escreve trilhas e mede o resultado |
+
+`npm test` roda os testes.
+
+## A trilha mudou as vendas?
+
+O jeito comum de responder é comparar as vendas de quem fez, antes e depois. Isso engana: se o mercado
+subiu no período, todo mundo vendeu mais, com ou sem curso.
+
+Aqui, cada pessoa que concluiu é comparada, **nas mesmas datas**, com quem ainda não tinha concluído. O
+que conta é a diferença entre as duas variações (o método se chama *diferença das diferenças*).
+
+Os dados fictícios foram montados para mostrar isso. Em vendas por pessoa, em 60 dias:
+
+| Trilha | Fizeram | Não fizeram | Diferença | Margem |
+|---|---|---|---|---|
+| Consórcio do começo | +0,8 | +1,6 | −0,8 | ±2,0 |
+| Lance sem promessa | +5,1 | +1,7 | **+3,4** | ±2,3 |
+
+No antes e depois simples, as duas pareceriam funcionar. Só a segunda passa da margem de erro.
+
+A consulta está em `sql/resultado.sql`, e a margem (Welch, 95%), em `src/analise.js`.
+
+**O que a conta não resolve:** quem escolhe estudar pode já ser mais dedicado. Para ter certeza, seria
+preciso sortear quem faz a trilha primeiro. A tela avisa isso.
+
+## Regras
+
+- O quiz abre depois de todas as aulas. Para concluir, é preciso acertar 70%.
+- São até 3 tentativas em 24 horas. Quem reprova vê quais questões errou, mas não a resposta certa.
+- Trilha publicada não muda. Se mudasse, as notas antigas e novas não seriam comparáveis.
+- "Onde a equipe mais erra" conta só a primeira tentativa. Nas outras, a pessoa já viu a prova.
+
+## Segurança
+
+| Risco | O que foi feito |
+|---|---|
+| Ver o gabarito pelo navegador | A resposta certa nunca sai do servidor antes da aprovação |
+| Furar o limite de tentativas | Conferência e gravação na mesma transação |
+| Um perfil acessar o que é de outro | Permissão conferida no servidor; um teste percorre as rotas com cada perfil |
+| Vazamento do banco | Senha com scrypt e sal; da sessão, só o hash do token |
+| Injeção de SQL | Consultas com parâmetros |
+| XSS | Aula é sempre texto, nunca HTML, e a CSP bloqueia script de fora |
+| CSRF | Cookie `SameSite=Strict` e conferência da origem |
+| Força bruta | Limite de tentativas de login |
+
+Em produção, use HTTPS e `NODE_ENV=production`.
+
+## Limites conhecidos
+
+- Não há tela para cadastrar pessoas, trocar senha ou importar vendas.
+- A aula é só texto, sem vídeo nem anexo.
+- O conteúdo é geral. Antes de usar com uma equipe real, ele precisa ser revisto conforme o contrato e o
+  regulamento da administradora.
+
+## Pastas
+
+```
+sql/       tabelas e análises
+src/       regras, API e dados fictícios
+public/    telas
+test/      regras do treinamento e acesso por perfil
+```

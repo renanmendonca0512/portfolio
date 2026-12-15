@@ -1,0 +1,13 @@
+{
+  "name": "mini-sql",
+  "version": "1.0.0",
+  "description": "Interpretador de SQL sem dependências, que consulta arquivos CSV no navegador ou no terminal.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node servir.js",
+    "consultar": "node cli.js",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "lance-certo",
+  "version": "1.0.0",
+  "description": "Simula consórcio com lance e contemplação incerta, e compara com financiamento.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node servir.js",
+    "test": "node --test"
+  }
+}

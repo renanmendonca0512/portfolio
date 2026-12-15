@@ -1,0 +1,12 @@
+{
+  "name": "planilha-viva",
+  "version": "1.0.0",
+  "description": "Planilha com fórmulas em português, leitor próprio e recálculo só do que mudou.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node servir.js",
+    "test": "node --test"
+  }
+}

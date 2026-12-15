@@ -1,0 +1,12 @@
+{
+  "name": "confere-planilha",
+  "version": "1.0.0",
+  "description": "Acha e corrige problemas em planilhas de cadastro, sem enviar o arquivo a lugar nenhum.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node servir.js",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raio-X da Carteira</title>
+  <link rel="stylesheet" href="estilo.css">
+  <script type="module" src="painel.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <strong>Raio-X da Carteira</strong>
+    <span id="posicao"></span>
+    <span class="quem" id="quem"></span>
+    <button type="button" id="sair">Sair</button>
+  </header>
+
+  <main id="painel" aria-busy="true">
+    <h1 id="manchete">Carregando…</h1>
+    <p class="erro" id="erro" role="alert"></p>
+
+    <form class="filtros" id="filtros">
+      <label>Unidade <select name="unidade"></select></label>
+      <label>Segmento
+        <select name="segmento">
+          <option value="">Todos</option>
+          <option value="imovel">Imóvel</option>
+          <option value="auto">Auto</option>
+          <option value="servicos">Serviços</option>
+        </select>
+      </label>
+      <label>Vendas desde <select name="desde"></select></label>
+    </form>
+
+    <dl class="numeros" id="numeros"></dl>
+
+    <div class="lado-a-lado">
+      <section>
+        <header>
+          <h2>Cancelamento por mês de vida</h2>
+          <button type="button" data-sql="curva">Ver SQL</button>
+        </header>
+        <p class="apoio">De cada 100 cotas que começaram o mês ativas, quantas cancelaram nele.</p>
+        <div class="grafico" id="curva"></div>
+        <details><summary>Ver em tabela</summary><div class="rolagem" id="curva-tabela"></div></details>
+      </section>
+
+      <section>
+        <header>
+          <h2>Atraso nas 3 primeiras parcelas</h2>
+          <button type="button" data-sql="atrasos">Ver SQL</button>
+        </header>
+        <p class="apoio">Das cotas ativas no 3º mês, quantas cancelaram até o 12º.</p>
+        <div id="atrasos"></div>
+      </section>
+    </div>
+
+    <section>
+      <header>
+        <h2>Permanência por safra</h2>
+        <button type="button" data-sql="safras">Ver SQL</button>
+      </header>
+      <p class="apoio">Percentual de cotas ainda ativas após cada mês. Quanto mais forte a cor, mais cancelou.
+        Células vazias: a safra ainda não completou aquele mês. Clique na safra para ver os contratos.</p>
+      <div class="rolagem" id="safras"></div>
+    </section>
+
+    <section>
+      <header>
+        <h2>Cancelamento até o 6º mês, por consultor</h2>
+        <button type="button" data-sql="consultores">Ver SQL</button>
+      </header>
+      <p class="apoio">O ponto é a taxa; a faixa é a margem de incerteza de 95%. Só é destacado quem tem a
+        faixa inteira fora da média (linha tracejada). É um sinal para investigar, não uma conclusão sobre a pessoa.</p>
+      <div class="rolagem" id="consultores"></div>
+    </section>
+
+    <section id="contratos">
+      <header>
+        <h2 id="contratos-titulo">Contratos cancelados</h2>
+        <button type="button" id="limpar" hidden>Mostrar todos</button>
+        <a class="botao" id="csv" download>Baixar CSV</a>
+        <button type="button" data-sql="cancelamentos">Ver SQL</button>
+      </header>
+      <p class="apoio" id="contratos-apoio"></p>
+      <div class="rolagem" id="contratos-tabela"></div>
+    </section>
+  </main>
+
+  <dialog id="janela-sql" aria-labelledby="sql-titulo">
+    <header>
+      <h2 id="sql-titulo">Consulta</h2>
+      <button type="button" id="copiar">Copiar</button>
+      <form method="dialog"><button>Fechar</button></form>
+    </header>
+    <pre><code id="sql-texto"></code></pre>
+  </dialog>
+  <div id="dica" class="dica" hidden></div>
+</body>
+</html>

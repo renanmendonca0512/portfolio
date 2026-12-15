@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dez projetos em JavaScript e SQL para operações de consórcio: dados, treinamento e rotina comercial.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Renan Mendonça · Portfólio</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Renan Mendonça</h1>
+      <p class="chamada">Ferramentas para operações de consórcio: análise de dados, treinamento e rotina comercial.</p>
+      <p class="apoio">Dez projetos em JavaScript e SQL. Todos os dados são fictícios. <a href="https://github.com/renanmendonca0512/portfolio">Código no GitHub</a></p>
+    </header>
+
+    <section aria-labelledby="destaques">
+      <h2 id="destaques">Para começar</h2>
+
+      <article class="destaque">
+        <img src="imagens/raio-x-carteira.webp" width="1680" height="1050" alt="Painel com o cancelamento por mês de vida da cota e a permanência em 6 e 12 meses.">
+        <div>
+          <h3>Raio-X da Carteira</h3>
+          <p>Em que mês de vida as cotas cancelam, e em quais safras, unidades e consultores isso se concentra. Cada gráfico tem um botão que mostra o SQL que o gerou.</p>
+          <p class="apoio">PostgreSQL, SQL sem ORM. Roda no seu computador.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/raio-x-carteira">Como rodar e código</a></p>
+        </div>
+      </article>
+
+      <article class="destaque">
+        <img src="imagens/mini-sql.webp" width="1680" height="1050" loading="lazy" alt="Editor de consulta com o resultado e as etapas da execução.">
+        <div>
+          <h3>Mini SQL</h3>
+          <p>Consulta planilhas CSV com SQL, direto no navegador. O interpretador é próprio e mostra quantas linhas passam por cada etapa da consulta.</p>
+          <p class="apoio">JavaScript sem dependências.</p>
+          <p class="links"><a class="abrir" href="mini-sql/">Abrir</a> <a href="https://github.com/renanmendonca0512/portfolio/tree/main/mini-sql">Código</a></p>
+        </div>
+      </article>
+
+      <article class="destaque">
+        <img src="imagens/trilha-consultor.webp" width="1680" height="1050" loading="lazy" alt="Tela que compara as vendas de quem fez e de quem não fez cada treinamento.">
+        <div>
+          <h3>Trilha do Consultor</h3>
+          <p>Treinamentos curtos com quiz. O gestor vê onde a equipe erra, e a direção vê se o treinamento mudou as vendas, comparando com quem ainda não fez.</p>
+          <p class="apoio">SQLite e três perfis de acesso. Roda no seu computador.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/trilha-consultor">Como rodar e código</a></p>
+        </div>
+      </article>
+
+      <article class="destaque">
+        <img src="imagens/assembleia-ao-vivo.webp" width="1680" height="1050" loading="lazy" alt="Assembleia em andamento, com o relógio e a contagem de lances recebidos.">
+        <div>
+          <h3>Assembleia ao Vivo</h3>
+          <p>Uma assembleia simulada em tempo real, para treinar consultores. Cada pessoa dá o lance da sua cota e, no fim, confere o sorteio no próprio navegador.</p>
+          <p class="apoio">WebSocket e PostgreSQL. Roda no seu computador.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/assembleia-ao-vivo">Como rodar e código</a></p>
+        </div>
+      </article>
+    </section>
+
+    <section aria-labelledby="navegador">
+      <h2 id="navegador">Abrem direto no navegador</h2>
+      <p class="apoio">O que você digitar ou abrir neles não sai do seu computador.</p>
+      <ul>
+        <li><h3>Confere Planilha</h3>
+          <p>Acha CPF inválido, telefone fora do padrão, dia e mês trocados e linhas repetidas. Explica cada correção antes de fazer.</p>
+          <p class="links"><a class="abrir" href="confere-planilha/">Abrir</a> <a href="https://github.com/renanmendonca0512/portfolio/tree/main/confere-planilha">Código</a></p></li>
+        <li><h3>Lance Certo</h3>
+          <p>Compara consórcio e financiamento para todos os meses possíveis de contemplação, com as fórmulas à vista.</p>
+          <p class="links"><a class="abrir" href="lance-certo/">Abrir</a> <a href="https://github.com/renanmendonca0512/portfolio/tree/main/lance-certo">Código</a></p></li>
+        <li><h3>Alerta de Cancelamento</h3>
+          <p>Aponta as cotas com mais risco de cancelar e explica o motivo. Testado contra a regra simples de ligar para quem atrasou.</p>
+          <p class="links"><a class="abrir" href="alerta-cancelamento/">Abrir</a> <a href="https://github.com/renanmendonca0512/portfolio/tree/main/alerta-cancelamento">Código</a></p></li>
+        <li><h3>Planilha Viva</h3>
+          <p>Fórmulas em português, recálculo só do que mudou e, em destaque, quem depende de quem.</p>
+          <p class="links"><a class="abrir" href="planilha-viva/">Abrir</a> <a href="https://github.com/renanmendonca0512/portfolio/tree/main/planilha-viva">Código</a></p></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="servidor">
+      <h2 id="servidor">Rodam no seu computador</h2>
+      <p class="apoio">Precisam do Node.js 22 ou mais novo. Cada pasta traz o passo a passo.</p>
+      <ul>
+        <li><h3>Fila Justa</h3>
+          <p>Distribui os leads por regra, respeitando limite e prazo, e explica por que cada um foi para quem foi.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/fila-justa">Como rodar e código</a></p></li>
+        <li><h3>Esteira de Dados</h3>
+          <p>Importa arquivos grandes para o PostgreSQL. Se cair no meio, continua de onde parou, sem repetir nem perder linha.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/esteira-dados">Como rodar e código</a></p></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

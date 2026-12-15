@@ -1,0 +1,12 @@
+{
+  "name": "alerta-cancelamento",
+  "version": "1.0.0",
+  "description": "Regressão logística sem bibliotecas que indica quais cotas de consórcio têm mais risco de cancelar.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node servir.js",
+    "test": "node --test"
+  }
+}

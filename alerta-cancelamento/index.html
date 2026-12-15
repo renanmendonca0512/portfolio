@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Alerta de Cancelamento</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+  <script type="module" src="pagina/app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Alerta de Cancelamento</h1>
+    <p class="leitura">Três meses depois da venda, quais cotas têm mais risco de cancelar até o nono mês? O modelo estudou 7.200 cotas antigas e foi testado em 1.800 mais novas, que ele nunca viu. A carteira é inventada.</p>
+
+    <section aria-labelledby="t-contatos">
+      <h2 id="t-contatos">Com quantas cotas a equipe consegue falar?</h2>
+      <div class="controle">
+        <input type="range" id="contatos" min="50" max="1800" step="50" value="300" aria-labelledby="t-contatos">
+        <output id="quantos" for="contatos"></output>
+      </div>
+      <dl class="numeros" id="numeros" aria-live="polite"></dl>
+      <div id="alcance"></div>
+    </section>
+
+    <section>
+      <h2>Para quem ligar primeiro</h2>
+      <p class="apoio leitura">As cotas do teste com maior chance. Escolha uma para ver o que pesou. Como o prazo já passou, dá para ver o que aconteceu com cada uma.</p>
+      <div class="lista-e-detalhe">
+        <div class="rolagem" id="lista"></div>
+        <div id="detalhe" aria-live="polite"></div>
+      </div>
+      <button type="button" id="baixar">Baixar a lista em CSV</button>
+    </section>
+
+    <section>
+      <h2>Quando ele diz 30%, são 30 em cada 100?</h2>
+      <p class="apoio leitura">As 1.800 cotas do teste em dez grupos, da menor para a maior chance. Quanto mais perto da linha, mais dá para confiar no número.</p>
+      <div id="calibracao"></div>
+    </section>
+
+    <section>
+      <h2>O que ele aprendeu</h2>
+      <p class="apoio leitura">Como a carteira foi gerada com pesos conhecidos, dá para comparar o que o modelo achou com a resposta certa. O tipo de carta foi colocado sem influência nenhuma, para ver se ele inventaria uma.</p>
+      <div class="rolagem" id="pesos"></div>
+    </section>
+
+    <section>
+      <h2>Antes de usar de verdade</h2>
+      <ul class="leitura">
+        <li>O modelo aponta risco, não causa. "Quem recebeu contato cancela menos" não prova que ligar evita o cancelamento. Para saber, é preciso sortear quem recebe a ligação e comparar.</li>
+        <li>Aqui o resultado é bom porque a carteira foi inventada com regras claras. Com dados reais, espere um acerto menor e refaça o teste de tempos em tempos.</li>
+        <li>A lista serve para oferecer ajuda antes. Não deve servir para negar atendimento nem para punir consultor.</li>
+      </ul>
+    </section>
+  </main>
+  <div id="dica" role="tooltip" hidden></div>
+</body>
+</html>
