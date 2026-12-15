@@ -128,6 +128,25 @@ main .botao { margin-top: 1rem; }
 .alternativa input:last-child { flex: 1; min-width: 0; }
 .acoes { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
 
+dialog { width: min(34rem, calc(100vw - 2rem)); padding: 1.4rem 1.6rem; border: 1px solid var(--linha); border-radius: 6px; background: var(--fundo); color: var(--texto); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h2 { margin-top: 0; }
+.formulario { display: grid; gap: .9rem; max-width: 34rem; margin-top: 1rem; }
+.formulario .lado-a-lado { gap: .9rem; }
+.formulario .acoes { margin-top: .3rem; }
+.campo { display: grid; gap: .2rem; min-width: 0; }
+.campo span { color: var(--texto-2); }
+.campo input, .campo select { width: 100%; }
+.recado { white-space: pre-line; }
+.recado:empty { display: none; }
+.pessoas { margin-top: 1.2rem; }
+.pessoas small { display: block; }
+.botoes { display: flex; gap: .5rem; }
+.senha { margin: .9rem 0; font-size: 1.2rem; }
+.senha code { padding: .3rem .6rem; background: var(--fundo-2); border-radius: 4px; user-select: all; }
+.leitura pre { margin: .8rem 0; }
+#recado:not(:empty) { margin-top: 1rem; }
+
 .pagina-entrar main { max-width: 25rem; padding-top: 14vh; }
 .pagina-entrar form { display: grid; gap: .4rem; margin: 1.5rem 0; }
 .pagina-entrar input { margin-bottom: .6rem; }

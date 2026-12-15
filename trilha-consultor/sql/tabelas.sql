@@ -8,6 +8,11 @@ create table if not exists usuarios (
   nome        text not null,
   email       text not null unique check (email = lower(email)),
   senha_hash  text not null,
+  -- 1: a senha foi sorteada pelo sistema, e a pessoa precisa criar a dela antes de usar o resto.
+  senha_provisoria integer not null default 0 check (senha_provisoria in (0, 1)),
+  -- Nulo em entrou_em: já estava aqui antes do primeiro dia de vendas.
+  entrou_em   text,
+  saiu_em     text,
   perfil      text not null check (perfil in ('consultor', 'gestor', 'admin')),
   unidade_id  integer references unidades,
   check ((perfil = 'admin') = (unidade_id is null))

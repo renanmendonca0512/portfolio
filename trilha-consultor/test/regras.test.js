@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { comparar, equipe, resultado } from '../src/analise.js';
 import { abrirBanco } from '../src/banco.js';
+import { lerData } from '../src/datas.js';
 import { abrirParaEdicao, excluirRascunho, publicar, salvarRascunho } from '../src/edicao.js';
 import { abrirTrilha, listarTrilhas, marcarLida, responderQuiz } from '../src/trilhas.js';
+import { importarVendas } from '../src/vendas.js';
 
 const RASCUNHO = {
   titulo: 'Teste', descricao: 'Trilha de teste',
@@ -148,4 +150,60 @@ test('se os dois grupos crescem igual, o curso não leva o mérito', () => {
   assert.equal(melhor.conclusao, 'melhorou');
   // Welch com 18 graus de liberdade: t = 2,101. Variância 6/9 nos dois grupos.
   assert.ok(Math.abs(melhor.margem - 2.101 * Math.sqrt((2 * (6 / 9)) / 10)) < 0.001);
+});
+
+const DIA = new Date('2026-12-15T15:00:00Z');
+const importar = (linhas, desde = '2026-03-01', ate = '2026-03-31') =>
+  importarVendas(db, { texto: ['nome;data;email', ...linhas].join('\r\n'), desde, ate }, DIA);
+const vendasDe = (quem) => db.todos('select vendida_em from vendas where usuario_id = ? order by 1', quem).map((v) => v.vendida_em);
+
+test('importar vendas troca o período, e repetir não duplica', () => {
+  const arquivo = ['"Ana; a primeira";05/03/2026;ANA@t.test', 'Ana;2026-03-31;ana@t.test', ''];
+  assert.deepEqual(importar(arquivo), { importadas: 2 });
+  importar(arquivo);
+  assert.deepEqual(vendasDe(ana), ['2026-03-05', '2026-03-31']);
+  importar(['Ana;1/4/2026;ana@t.test'], '2026-04-01', '2026-04-30');
+  importar(['Ana;06/03/2026;ana@t.test']);
+  assert.deepEqual(vendasDe(ana), ['2026-03-06', '2026-04-01']);
+  assert.deepEqual({ ...db.um('select desde, ate from cobertura') }, { desde: '2026-03-01', ate: '2026-04-30' });
+});
+
+test('uma linha errada barra o arquivo inteiro e diz onde está', () => {
+  importar(['Ana;05/03/2026;ana@t.test']);
+  const ruins = ['Ana;06/03/2026;ana@t.test', 'Zé;06/03/2026;ze@t.test', 'Ana;31/02/2026;ana@t.test', 'Ana;01/04/2026;ana@t.test', 'Ana'];
+  assert.throws(() => importar(ruins), (erro) => {
+    assert.equal(erro.status, 400);
+    assert.match(erro.message, /Linha 3: "ze@t.test"[^]*Linha 4: "31\/02\/2026" não é uma data[^]*Linha 5: .*fora do período[^]*Linha 6/);
+    return true;
+  });
+  assert.deepEqual(vendasDe(ana), ['2026-03-05']);
+});
+
+test('recusa o que faria dias sem informação parecerem dias sem vendas', () => {
+  importar([]);
+  assert.throws(() => importar([], '2026-05-02', '2026-05-31'), /intervalo sem dados/);
+  assert.throws(() => importar([], '2026-12-01', '2026-12-15'), /até ontem/);
+  assert.throws(() => importar([], '2026-04-30', '2026-04-01'), /período/);
+  assert.throws(() => importarVendas(db, { texto: 'nome;dia\n', desde: '2026-03-01', ate: '2026-03-02' }, DIA), /colunas "email" e "data"/);
+  for (const corpo of [undefined, {}, { texto: 5, desde: '2026-03-01', ate: '2026-03-02' }, { texto: 'x', desde: [], ate: {} }]) {
+    assert.throws(() => importarVendas(db, corpo, DIA), { status: 400 });
+  }
+});
+
+test('quem entrou ou saiu no meio da janela não entra na comparação', () => {
+  db.gravar("insert into cobertura (unica, desde, ate) values (1, '2026-01-01', '2026-12-01')");
+  const [bia, caio, davi] = ['Bia', 'Caio', 'Davi'].map((n) => pessoa(n));
+  db.gravar("update usuarios set entrou_em = '2026-05-20' where id = ?", bia);
+  db.gravar("update usuarios set saiu_em = '2026-06-20' where id = ?", caio);
+  db.gravar("update usuarios set entrou_em = '2026-04-11', saiu_em = '2026-08-09' where id = ?", davi);
+  lerTudo(ana);
+  responderQuiz(db, ana, trilha, respostas(3), new Date('2026-06-10T15:00:00Z')); // janela: 11/04 a 09/08
+  assert.equal(resultado(db, trilha).fizeram.pessoas, 1);
+  assert.equal(resultado(db, trilha).outros.pessoas, 1); // só davi
+});
+
+test('datas', () => {
+  assert.equal(lerData('5/3/2026'), '2026-03-05');
+  assert.equal(lerData('29/02/2024'), '2024-02-29');
+  for (const ruim of ['', '29/02/2026', '2026-13-01', '2026-00-10', '00/01/2026', '03-05-2026', 'ontem']) assert.equal(lerData(ruim), null, ruim);
 });

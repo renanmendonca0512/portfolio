@@ -12,6 +12,7 @@ select u.id as usuario_id, u.nome, un.nome as unidade,
  cross join trilhas t
   left join tentativas te on te.usuario_id = u.id and te.trilha_id = t.id
  where u.perfil = 'consultor'
+   and u.saiu_em is null
    and t.publicada_em is not null
    and (:unidade is null or u.unidade_id = :unidade)
  group by u.id, t.id

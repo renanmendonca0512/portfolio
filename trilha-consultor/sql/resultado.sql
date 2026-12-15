@@ -25,8 +25,11 @@ comparados as (
   select j.dia, j.inicio, j.fim, u.id as pessoa, u.id = j.usuario_id as fez
     from janelas j
     join usuarios u on u.perfil = 'consultor'
-   where u.id = j.usuario_id
-      or not exists (select 1 from conclusoes c where c.usuario_id = u.id and c.dia < j.fim)
+   where (u.id = j.usuario_id
+          or not exists (select 1 from conclusoes c where c.usuario_id = u.id and c.dia < j.fim))
+     -- Quem entrou ou saiu no meio da janela teria dias sem vendas que não são dias fracos.
+     and (u.entrou_em is null or u.entrou_em <= j.inicio)
+     and (u.saiu_em is null or u.saiu_em >= j.fim)
 ),
 contagem as (
   select c.pessoa, c.fez,

@@ -1,9 +1,12 @@
 import { api } from './api.js';
-import { el } from './elementos.js';
+import { el, janela } from './elementos.js';
 import { telaEditar, telaEdicao } from './telas/edicao.js';
 import { telaEquipe } from './telas/equipe.js';
+import { telaPessoas } from './telas/pessoas.js';
 import { telaResultado } from './telas/resultado.js';
+import { formularioDeSenha } from './telas/senha.js';
 import { telaTrilha, telaTrilhas } from './telas/trilhas.js';
+import { telaVendas } from './telas/vendas.js';
 
 const ROTAS = [
   { padrao: /^#\/trilhas$/, tela: telaTrilhas, menu: 'Trilhas', perfis: ['consultor'] },
@@ -12,6 +15,8 @@ const ROTAS = [
   { padrao: /^#\/resultado$/, tela: telaResultado, menu: 'Resultado', perfis: ['admin'] },
   { padrao: /^#\/edicao$/, tela: telaEdicao, menu: 'Conteúdo', perfis: ['admin'] },
   { padrao: /^#\/edicao\/(nova|\d+)$/, tela: telaEditar, perfis: ['admin'] },
+  { padrao: /^#\/pessoas$/, tela: telaPessoas, menu: 'Pessoas', perfis: ['admin'] },
+  { padrao: /^#\/vendas$/, tela: telaVendas, menu: 'Vendas', perfis: ['admin'] },
 ];
 
 const tela = document.querySelector('#tela');
@@ -25,6 +30,20 @@ document.querySelector('#sair').addEventListener('click', async () => {
   await api('sair', { metodo: 'POST' });
   location.replace('/entrar.html');
 });
+
+const botaoSenha = document.querySelector('#senha');
+botaoSenha.addEventListener('click', () => {
+  const fechar = janela('Trocar a senha', formularioDeSenha({ cancelar: () => fechar() }));
+});
+if (eu.provisoria) {
+  botaoSenha.hidden = true;
+  document.querySelector('#menu').hidden = true;
+  tela.append(el('div', {},
+    el('h1', {}, 'Crie a sua senha'),
+    el('p', { className: 'apoio' }, 'A que você recebeu é provisória. Depois da troca, entre de novo com a nova.'),
+    formularioDeSenha()));
+  await new Promise(() => {}); // a página segue só depois do novo acesso
+}
 
 // Uma tela pode definir `podeSair` para proteger o que ainda não foi salvo.
 const contexto = { eu, podeSair: null };

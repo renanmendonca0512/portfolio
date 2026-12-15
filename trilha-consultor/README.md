@@ -21,7 +21,7 @@ Abra http://localhost:4330. A senha de demonstração é `trilha-demo`.
 |---|---|---|
 | `consultor@exemplo.test` | Consultor | Lê as aulas e responde os quizzes |
 | `gestor@exemplo.test` | Gestor da unidade Norte | Acompanha a própria equipe |
-| `admin@exemplo.test` | Admin | Vê todas as equipes, escreve trilhas e mede o resultado |
+| `admin@exemplo.test` | Admin | Vê todas as equipes, escreve trilhas, cadastra pessoas, importa vendas e mede o resultado |
 
 `npm test` roda os testes.
 
@@ -44,6 +44,9 @@ No antes e depois simples, as duas pareceriam funcionar. Só a segunda passa da 
 
 A consulta está em `sql/resultado.sql`, e a margem (Welch, 95%), em `src/analise.js`.
 
+Quem entrou ou saiu da empresa no meio do período fica fora da comparação: os dias sem vendas dessa pessoa não são dias
+fracos.
+
 **O que a conta não resolve:** quem escolhe estudar pode já ser mais dedicado. Para ter certeza, seria
 preciso sortear quem faz a trilha primeiro. A tela avisa isso.
 
@@ -53,6 +56,15 @@ preciso sortear quem faz a trilha primeiro. A tela avisa isso.
 - São até 3 tentativas em 24 horas. Quem reprova vê quais questões errou, mas não a resposta certa.
 - Trilha publicada não muda. Se mudasse, as notas antigas e novas não seriam comparáveis.
 - "Onde a equipe mais erra" conta só a primeira tentativa. Nas outras, a pessoa já viu a prova.
+
+## Pessoas e vendas
+
+- O admin cadastra cada pessoa. A senha inicial é sorteada, aparece uma vez e só serve para criar a definitiva.
+- Quem sai perde o acesso na hora, e o histórico dela continua.
+- As vendas entram por um CSV com e-mail e data, para um período informado. Importar de novo troca o que havia nele, sem
+  duplicar.
+- Uma linha errada barra o arquivo inteiro, e a tela diz quais são. Um período com buraco também é recusado: dias sem
+  informação pareceriam dias sem vendas.
 
 ## Segurança
 
@@ -71,7 +83,8 @@ Em produção, use HTTPS e `NODE_ENV=production`.
 
 ## Limites conhecidos
 
-- Não há tela para cadastrar pessoas, trocar senha ou importar vendas.
+- O primeiro admin é criado só pelo script.
+- As vendas são contadas, e não somadas em reais.
 - A aula é só texto, sem vídeo nem anexo.
 - O conteúdo é geral. Antes de usar com uma equipe real, ele precisa ser revisto conforme o contrato e o
   regulamento da administradora.

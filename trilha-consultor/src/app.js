@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { SQL_RESULTADO, equipe, resultado } from './analise.js';
 import { abrirParaEdicao, excluirRascunho, listarParaEdicao, publicar, salvarRascunho } from './edicao.js';
 import { ErroDeRegra } from './erro.js';
+import { cadastrar, editar, listarPessoas, redefinirSenha, trocarSenha } from './pessoas.js';
 import { apagarCookie, entrar, gravarCookie, sair, usuarioDaSessao } from './sessao.js';
 import { abrirTrilha, listarTrilhas, marcarLida, responderQuiz } from './trilhas.js';
+import { importarVendas, resumoDasVendas } from './vendas.js';
 
 export function criarApp(db, { producao = false, proxies = 0, tentativasDeLogin = 10 } = {}) {
   const app = express();
@@ -18,7 +20,10 @@ export function criarApp(db, { producao = false, proxies = 0, tentativasDeLogin 
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use('/api', limite({ minutos: 1, maximo: 300 }), exigirMesmaOrigem, express.json({ limit: '500kb' }));
+  app.use('/api', limite({ minutos: 1, maximo: 300 }), exigirMesmaOrigem);
+  // O arquivo de vendas é maior, e só é lido depois de conferir que quem envia é admin.
+  const json = express.json({ limit: '500kb' });
+  app.use('/api', (req, res, next) => (req.path === '/admin/vendas' ? next() : json(req, res, next)));
 
   app.post('/api/entrar', limite({ minutos: 15, maximo: tentativasDeLogin, soFalhas: true }), async (req, res) => {
     const { email, senha } = req.body ?? {};
@@ -40,7 +45,18 @@ export function criarApp(db, { producao = false, proxies = 0, tentativasDeLogin 
     if (!req.usuario) throw new ErroDeRegra('Entre para continuar.', 401);
     next();
   });
-  app.get('/api/eu', ({ usuario: { nome, perfil, unidade } }, res) => res.json({ nome, perfil, unidade }));
+  app.get('/api/eu', ({ usuario: { id: eu, nome, perfil, unidade, provisoria } }, res) =>
+    res.json({ id: eu, nome, perfil, unidade, provisoria: Boolean(provisoria) }));
+  app.post('/api/senha', limite({ minutos: 15, maximo: tentativasDeLogin, soFalhas: true }), async (req, res) => {
+    await trocarSenha(db, req.usuario.id, req.body?.atual, req.body?.nova);
+    apagarCookie(res, producao);
+    res.json({ ok: true });
+  });
+  // Com a senha provisória, que o admin conhece, só dá para criar a definitiva.
+  app.use('/api', (req, res, next) => {
+    if (req.usuario.provisoria) throw new ErroDeRegra('Crie a sua senha para continuar.', 403);
+    next();
+  });
 
   // Consultor
   const consultor = so('consultor');
@@ -63,6 +79,15 @@ export function criarApp(db, { producao = false, proxies = 0, tentativasDeLogin 
 
   // Admin
   app.use('/api/admin', so('admin'));
+  app.get('/api/admin/pessoas', (req, res) => res.json(listarPessoas(db)));
+  app.post('/api/admin/pessoas', async (req, res) => res.status(201).json(await cadastrar(db, req.body)));
+  app.put('/api/admin/pessoas/:id', (req, res) => {
+    editar(db, req.usuario.id, id(req), req.body);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/pessoas/:id/senha', async (req, res) => res.json(await redefinirSenha(db, id(req))));
+  app.get('/api/admin/vendas', (req, res) => res.json(resumoDasVendas(db)));
+  app.post('/api/admin/vendas', express.json({ limit: '5mb' }), (req, res) => res.json(importarVendas(db, req.body)));
   app.get('/api/admin/resultado.sql', (req, res) => res.type('text/plain').send(SQL_RESULTADO));
   app.get('/api/admin/resultado/:id', (req, res) => res.json(resultado(db, id(req))));
   app.get('/api/admin/trilhas', (req, res) => res.json(listarParaEdicao(db)));

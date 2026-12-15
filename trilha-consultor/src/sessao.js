@@ -12,7 +12,7 @@ const resumir = (token) => createHash('sha256').update(token).digest('hex');
 const hashFalso = await gerarHash(randomBytes(16).toString('hex'));
 
 export async function entrar(db, email, senha) {
-  const usuario = db.um('select id, senha_hash from usuarios where email = ?', email.trim().toLowerCase());
+  const usuario = db.um('select id, senha_hash from usuarios where email = ? and saiu_em is null', email.trim().toLowerCase());
   const confere = await conferirSenha(senha, usuario?.senha_hash ?? hashFalso);
   if (!usuario || !confere) return null;
 
@@ -35,11 +35,11 @@ export function usuarioDaSessao(db, req) {
   const token = lerCookie(req);
   if (!token) return null;
   return db.um(
-    `select u.id, u.nome, u.perfil, u.unidade_id, un.nome as unidade
+    `select u.id, u.nome, u.perfil, u.senha_provisoria as provisoria, u.unidade_id, un.nome as unidade
        from sessoes s
        join usuarios u on u.id = s.usuario_id
        left join unidades un on un.id = u.unidade_id
-      where s.token_hash = ? and s.expira_em > ?`,
+      where s.token_hash = ? and s.expira_em > ? and u.saiu_em is null`,
     resumir(token), new Date().toISOString(),
   );
 }
