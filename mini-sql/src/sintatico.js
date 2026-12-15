@@ -36,7 +36,30 @@ export function analisar(sql) {
 
   // ---- consulta ----
 
+  function inteira() {
+    const arvore = consulta();
+    aceitar(';');
+    if (atual().tipo !== 'fim') falhar('Esperava o fim da consulta');
+    return arvore;
+  }
+
+  // WITH, OVER e PARTITION não são reservadas: uma coluna pode se chamar "over".
+  const ehPalavra = (valor) => atual().tipo === 'nome' && atual().valor === valor;
+  const comecaConsulta = () => eh('select') || (ehPalavra('with') && tokens[i + 1].tipo === 'nome');
+
   function consulta() {
+    const com = [];
+    if (comecaConsulta() && !eh('select')) {
+      i++;
+      com.push(...lista(() => {
+        const { valor: nome, pos } = exigirNome('um nome depois de WITH');
+        exigir('as');
+        exigir('(');
+        return { nome, pos, consulta: fechar(consulta) };
+      }));
+      const repetida = com.find((c, n) => com.findIndex((o) => o.nome === c.nome) !== n);
+      if (repetida) throw new ErroSql(`"${repetida.nome}" aparece duas vezes no WITH.`, repetida.pos);
+    }
     exigir('select');
     const distinto = Boolean(aceitar('distinct'));
     const colunas = lista(colunaDeSaida);
@@ -54,19 +77,18 @@ export function analisar(sql) {
     let ordem = [];
     if (aceitar('order')) {
       exigir('by');
-      ordem = lista(() => {
-        const expr = expressao();
-        const desc = Boolean(aceitar('desc'));
-        if (!desc) aceitar('asc');
-        return { expr, desc };
-      });
+      ordem = lista(itemDeOrdem);
     }
     const limite = aceitar('limit') ? quantidade('LIMIT') : null;
     const pular = aceitar('offset') ? quantidade('OFFSET') : 0;
+    return { com, distinto, colunas, de, juncoes, onde, grupos, tendo, ordem, limite, pular };
+  }
 
-    aceitar(';');
-    if (atual().tipo !== 'fim') falhar('Esperava o fim da consulta');
-    return { distinto, colunas, de, juncoes, onde, grupos, tendo, ordem, limite, pular };
+  function itemDeOrdem() {
+    const expr = expressao();
+    const desc = Boolean(aceitar('desc'));
+    if (!desc) aceitar('asc');
+    return { expr, desc };
   }
 
   function colunaDeSaida() {
@@ -84,7 +106,18 @@ export function analisar(sql) {
     return { expr, apelido, titulo };
   }
 
+  function fechar(lerDentro) {
+    const dentro = lerDentro();
+    exigir(')');
+    return dentro;
+  }
+
   function tabela() {
+    const { pos: inicio } = atual();
+    if (aceitar('(')) {
+      const interna = fechar(consulta);
+      return { consulta: interna, apelido: lerApelido() ?? falhar('A subconsulta precisa de um apelido'), pos: inicio };
+    }
     const { valor: nome, pos } = exigirNome('o nome de uma tabela');
     return { nome, apelido: lerApelido() ?? nome, pos };
   }
@@ -168,6 +201,7 @@ export function analisar(sql) {
     }
     if (aceitar('in')) {
       exigir('(');
+      if (comecaConsulta()) return no('em', pos, [a], { consulta: fechar(consulta) });
       const itens = lista(expressao);
       exigir(')');
       return no('in', pos, [a, ...itens]);
@@ -196,14 +230,12 @@ export function analisar(sql) {
     if (aceitar('false')) return literal(false, token.pos);
     if (aceitar('case')) return caso(token.pos);
     if (aceitar('(')) {
-      const dentro = expressao();
-      exigir(')');
-      return dentro;
+      return comecaConsulta() ? no('escalar', token.pos, [], { consulta: fechar(consulta) }) : fechar(expressao);
     }
     if (token.tipo !== 'nome') return falhar('Esperava uma coluna ou um valor');
 
     i++;
-    if (aceitar('(')) return funcao(token);
+    if (aceitar('(')) return janela(funcao(token));
     if (aceitar('.')) {
       return no('coluna', token.pos, [], { tabela: token.valor, nome: exigirNome('o nome de uma coluna').valor });
     }
@@ -219,6 +251,31 @@ export function analisar(sql) {
     const argumentos = eh(')') ? [] : lista(expressao);
     exigir(')');
     return no('funcao', pos, argumentos, { nome, distinto });
+  }
+
+  // Os filhos são os argumentos, depois o PARTITION BY e o ORDER BY. Como em todo nó, o resto do
+  // programa os percorre sem precisar saber disso.
+  function janela(chamada) {
+    if (!ehPalavra('over') || tokens[i + 1].valor !== '(') return chamada;
+    i += 2;
+    if (chamada.distinto) throw new ErroSql('DISTINCT não funciona com OVER.', chamada.pos);
+    let partes = [], ordem = [];
+    if (ehPalavra('partition')) {
+      i++;
+      exigir('by');
+      partes = lista(expressao);
+    }
+    if (aceitar('order')) {
+      exigir('by');
+      ordem = lista(itemDeOrdem);
+    }
+    exigir(')');
+    return no('janela', chamada.pos, [...chamada.filhos, ...partes, ...ordem.map((o) => o.expr)], {
+      nome: chamada.nome,
+      estrela: chamada.estrela,
+      descendentes: ordem.map((o) => o.desc),
+      quantos: { args: chamada.filhos.length, partes: partes.length },
+    });
   }
 
   // Filhos em pares (condição, valor), e o ELSE por último.
@@ -237,5 +294,5 @@ export function analisar(sql) {
     return no('caso', pos, filhos);
   }
 
-  return { tokens, arvore: consulta() };
+  return { tokens, arvore: inteira() };
 }

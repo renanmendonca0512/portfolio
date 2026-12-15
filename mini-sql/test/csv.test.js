@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lerCsv, nomeDaTabela, paraCsv } from '../src/csv.js';
+import { decodificar, lerCsv, nomeDaTabela, paraCsv } from '../src/csv.js';
 
 test('descobre o separador e os tipos', () => {
   const { colunas, linhas } = lerCsv('﻿nome;valor;cep\r\nAna;1.234,50;01310100\r\nBeto;20;\r\n');
@@ -19,6 +19,18 @@ test('número longo demais continua texto, para não perder dígitos', () => {
 
 test('um valor fora do padrão deixa a coluna toda como texto', () => {
   assert.deepEqual(lerCsv('v,x\n1,a\nn/d,b\n').linhas, [['1', 'a'], ['n/d', 'b']]);
+});
+
+test('datas brasileiras viram aaaa-mm-dd, e uma impossível deixa tudo como texto', () => {
+  const { colunas, linhas } = lerCsv('a;b;c;d\n25/03/2026;31/04/2026;2026-03-25;1/2/2026 10:30\n;01/01/2026;2024-02-29;\n');
+  assert.deepEqual(colunas.map((c) => c.tipo), ['data', 'texto', 'data', 'data']);
+  assert.deepEqual(linhas, [['2026-03-25', '31/04/2026', '2026-03-25', '2026-02-01 10:30'], [null, '01/01/2026', '2024-02-29', null]]);
+});
+
+test('lê o CSV antigo do Excel, em Windows-1252, e avisa quando é .xlsx', () => {
+  assert.equal(decodificar(Uint8Array.from([0x4a, 0x6f, 0xe3, 0x6f])), 'João');
+  assert.equal(decodificar(new TextEncoder().encode('João')), 'João');
+  assert.throws(() => decodificar(Uint8Array.from([0x50, 0x4b, 3, 4])), /xlsx/);
 });
 
 test('diz qual registro está torto', () => {

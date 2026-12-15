@@ -43,3 +43,17 @@ export function combina(texto, padrao) {
   while (p[j] === '%') j++;
   return j === p.length;
 }
+
+// Nulos ficam no fim em ASC e no começo em DESC, como no PostgreSQL.
+// descendentes: [false, true] quer dizer "order by a, b desc".
+export function porChaves(descendentes) {
+  return (a, b) => {
+    for (let i = 0; i < descendentes.length; i++) {
+      const x = a.chaves[i], y = b.chaves[i];
+      if (x === y) continue;
+      const r = x === null ? 1 : y === null ? -1 : comparar(x, y);
+      if (r !== 0) return descendentes[i] ? -r : r;
+    }
+    return 0;
+  };
+}

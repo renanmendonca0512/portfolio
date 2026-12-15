@@ -42,15 +42,19 @@ texto ──> tokens ──> árvore ──> passos ──> resultado
 
 - `SELECT`, `DISTINCT`, apelidos, `JOIN`, `LEFT JOIN`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT`, `OFFSET`
 - `AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `IS NULL`, `CASE`, `||`, `+ - * / %`
+- `WITH` e subconsultas no `FROM`, no `JOIN`, no `IN` e no lugar de um valor
+- Funções de janela: `row_number`, `rank`, `dense_rank`, `lag`, `lead` e as de grupo, com `PARTITION BY` e `ORDER BY`
 - `count`, `sum`, `avg`, `min`, `max`, com `DISTINCT` dentro
 - `lower`, `upper`, `trim`, `length`, `substr`, `abs`, `round`, `coalesce`, `nullif`
 
-Não aceita subconsulta, `WITH`, `UNION`, função de janela, `RIGHT JOIN` nem comandos que alteram dados.
+Não aceita `UNION`, `RIGHT JOIN`, `WITH RECURSIVE`, moldura de janela (`ROWS BETWEEN`), subconsulta que usa colunas da
+consulta de fora nem comandos que alteram dados.
 
 ## Como sei que está certo
 
-Os testes rodam as mesmas consultas aqui e no **SQLite** e comparam o resultado. São 50 fixas e
-500 com filtros sorteados, misturando `AND`, `OR`, `NOT` e nulos, que é onde é mais fácil errar.
+Os testes rodam as mesmas consultas aqui e no **SQLite** e comparam o resultado. São 77 fixas,
+500 com filtros sorteados, misturando `AND`, `OR`, `NOT` e nulos, e 300 com funções de janela sorteadas, cheias de
+empates. É onde é mais fácil errar.
 
 ## Decisões
 
@@ -61,6 +65,10 @@ Os testes rodam as mesmas consultas aqui e no **SQLite** e comparam o resultado.
 - **Comparar número com texto dá erro.** O SQLite aceitaria e devolveria vazio, sem explicar o motivo.
 - **Divisão sempre com decimais.** `1 / 2` dá `0,5`. Em planilha, é o que se espera.
 - **Nulos no fim do `ORDER BY`**, como no PostgreSQL, e ordem alfabética do português.
+- **Cada subconsulta roda uma vez, antes da consulta de fora.** O resultado vira uma tabela como as outras, e o plano
+  mostra cada passo. Por isso ela não enxerga as colunas da consulta de fora.
+- **Data brasileira vira `AAAA-MM-DD` na leitura.** Assim ela ordena e compara na ordem do calendário. Basta uma data
+  impossível, como 31/04, para a coluna ficar como texto: nada é adivinhado.
 - **CPF e CEP ficam como texto.** Uma coluna só vira número se todos os valores forem números sem zero à
   esquerda e com até 15 dígitos.
 
@@ -75,6 +83,6 @@ Os testes rodam as mesmas consultas aqui e no **SQLite** e comparam o resultado.
 ## Limites conhecidos
 
 - Tudo fica na memória. Serve para planilhas, não para milhões de linhas.
-- Datas são texto. `AAAA-MM-DD` ordena e compara bem; `DD/MM/AAAA`, não.
+- Datas são guardadas como texto `AAAA-MM-DD`. Não há conta com datas. Uma coluna no padrão americano, mês antes do dia,
+  seria lida como brasileira se nenhum dia passasse de 12.
 - Uma coluna em que todos os valores parecem `1.234` é lida como 1,234, e não como mil duzentos e trinta e quatro.
-- Os arquivos precisam estar em UTF-8.

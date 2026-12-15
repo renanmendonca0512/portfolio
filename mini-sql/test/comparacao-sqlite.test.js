@@ -75,6 +75,32 @@ const consultas = linhasDe(`
   select 1 + 2 * 3 - 4, (1 + 2) * 3, 7 % 4, 10 - 4 - 3, 2 * -3
   select null = null, null is null, not null, null and 1 = 2, null or 1 = 1
   select distinct c.nome from consultores c join vendas v on v.consultor_id = c.id
+  select s.n, s.total from (select segmento as n, sum(credito) as total from vendas group by segmento) s where s.total > 70
+  select c.nome, t.n from consultores c left join (select consultor_id as id, count(*) as n from vendas group by consultor_id) t on t.id = c.id
+  select n, count(*) from (select count(*) as n from vendas group by consultor_id) x group by n
+  with t as (select consultor_id, sum(credito) as total from vendas group by consultor_id) select c.nome, t.total from t join consultores c on c.id = t.consultor_id
+  with a as (select id, credito from vendas where credito > 70), b as (select id from a where credito < 200) select a.id, b.id from a left join b on a.id = b.id
+  with vendas as (select nome from consultores) select * from vendas
+  select id from vendas where consultor_id in (select id from consultores where unidade = 'Norte')
+  select id from vendas where consultor_id not in (select id from consultores)
+  select id from consultores where id not in (select consultor_id from vendas)
+  select id from vendas where consultor_id not in (select id from consultores where id > 100)
+  select id from vendas where credito > (select avg(credito) from vendas)
+  select id, credito - (select min(credito) from vendas) from vendas
+  select (select id from vendas where id > 100)
+  select segmento, sum(credito) from vendas group by segmento having sum(credito) > (select avg(credito) from vendas)
+  select id, count(*) over () from vendas
+  select id, sum(credito) over (partition by segmento) from vendas
+  select id, sum(credito) over (order by id), avg(credito) over (order by id desc) from vendas
+  select id, sum(credito) over (partition by segmento order by mes) from vendas
+  select id, count(credito) over (order by mes), max(credito) over (partition by consultor_id order by id) from vendas
+  select id, row_number() over (partition by segmento order by id desc) from vendas
+  select id, rank() over (order by mes), dense_rank() over (order by mes) from vendas
+  select id, rank() over (), row_number() over (order by id) * 2 + 1 from vendas
+  select id, lag(id) over (order by id), lead(id, 2, 0) over (partition by segmento order by id) from vendas
+  select segmento, count(*), rank() over (order by count(*) desc) from vendas group by segmento
+  select segmento, sum(count(*)) over () from vendas group by segmento
+  select nome from (select c.nome, row_number() over (partition by c.unidade order by c.id) as n from consultores c) t where n = 1
 `);
 
 const comOrdem = linhasDe(`
@@ -85,6 +111,8 @@ const comOrdem = linhasDe(`
   select id from vendas where credito is not null order by -credito, id desc
   select distinct mes from vendas order by mes desc
   select id as credito from vendas order by credito desc
+  select id from vendas order by row_number() over (order by id desc)
+  select id, row_number() over (order by id desc) as n from vendas order by n limit 3
 `);
 
 function noSqlite(sql) {
@@ -107,6 +135,33 @@ for (const sql of consultas) {
 for (const sql of comOrdem) {
   test(sql, () => assert.deepEqual(noMotor(sql), noSqlite(sql)));
 }
+
+// Janelas sorteadas numa tabela com muitos empates. Onde o SQL deixa a ordem dos empatados em
+// aberto, a ordem sorteada termina no id.
+test('300 funções de janela sorteadas dão o mesmo resultado nos dois', () => {
+  let semente = 11;
+  const sorteio = (n) => {
+    semente = (semente * 48271) % 2147483647;
+    return semente % n;
+  };
+  const um = (opcoes) => opcoes[sorteio(opcoes.length)];
+  const linhas = Array.from({ length: 60 }, (_, i) => [i + 1, um(['x', 'y', null]), sorteio(5), sorteio(4) ? sorteio(9) : null]);
+  tabelas.set('pontos', { colunas: colunas('id g a b'), linhas });
+  sqlite.exec('create table pontos (id, g, a, b)');
+  const inserir = sqlite.prepare('insert into pontos values (?, ?, ?, ?)');
+  for (const linha of linhas) inserir.run(...linha);
+
+  for (let i = 0; i < 300; i++) {
+    const exata = sorteio(2);
+    const funcao = um(exata
+      ? ['row_number()', 'lag(b)', 'lead(a, 2)', 'lag(b, 3, -1)']
+      : ['rank()', 'dense_rank()', 'sum(b)', 'count(b)', 'count(*)', 'min(b)', 'max(a)', 'avg(a)']);
+    const parte = um(['', 'partition by g ', 'partition by g, a ', 'partition by a % 2 ']);
+    const ordem = um(exata ? ['order by a, id', 'order by a desc, id desc', 'order by id'] : ['', 'order by a', 'order by a desc', 'order by a % 3, id']);
+    const sql = `select id, ${funcao} over (${parte}${ordem}) from pontos ${um(['', 'where b > 2', "where g = 'x' or a > 1"])}`;
+    assert.deepEqual(semOrdem(noMotor(sql)), semOrdem(noSqlite(sql)), sql);
+  }
+});
 
 // Monta filtros ao acaso e compara. Acha combinações que ninguém pensaria em escrever.
 test('500 filtros sorteados dão o mesmo resultado nos dois', () => {

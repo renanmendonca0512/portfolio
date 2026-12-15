@@ -13,8 +13,8 @@ export function executar(sql, tabelas) {
     const pilha = [];
     const plano = passos.map(({ nome, detalhe, fazer }) => {
       const inicio = performance.now();
-      fazer(pilha);
-      return { nome, detalhe, linhas: pilha.at(-1).length, ms: performance.now() - inicio };
+      const guardadas = fazer(pilha);
+      return { nome, detalhe, linhas: guardadas ?? pilha.at(-1).length, ms: performance.now() - inicio };
     });
     return { titulos, linhas: pilha[0].map((l) => l.valores), plano, arvore, tokens: tokens.slice(0, -1) };
   } catch (erro) {

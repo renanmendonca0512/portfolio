@@ -2,9 +2,11 @@ import { ErroSql } from './erro.js';
 import {
   chave, colunasDe, compilar, condicao, contemAgregacao, escrever, localizar, maisParecido, partes,
 } from './expressoes.js';
-import { AGREGACOES } from './funcoes.js';
+import { planejarGrupos } from './grupos.js';
+import { planejarJanelas } from './janela.js';
 import { planejarJuncao } from './juncao.js';
-import { comparar, nomeDoTipo } from './valores.js';
+import { prepararSubconsultas } from './subconsultas.js';
+import { porChaves } from './valores.js';
 
 // Etapa 3: transforma a árvore numa lista de passos.
 //
@@ -13,21 +15,22 @@ import { comparar, nomeDoTipo } from './valores.js';
 // O SQL é escrito SELECT, FROM, WHERE..., mas roda FROM, WHERE, GROUP BY,
 // HAVING, SELECT, DISTINCT, ORDER BY, LIMIT. É essa ordem que aparece aqui.
 
-export function planejar(consulta, tabelas) {
-  const passos = [];
+export function planejar(original, originais) {
+  // Subconsultas rodam antes, uma vez cada, e o resultado delas vira uma tabela como as outras.
+  const { consulta, tabelas, passos } = prepararSubconsultas(original, originais, planejar);
   const passo = (nome, detalhe, fazer) => passos.push({ nome, detalhe, fazer });
   const noTopo = (fazer) => (pilha) => { pilha.push(fazer(pilha.pop())); };
 
   // FROM e JOIN
   const { fontes, escopo } = reunirFontes(consulta, tabelas);
   const { porFonte, restantes } = distribuirFiltros(consulta, fontes, escopo);
-  if (!fontes.length) passo('Começar', 'sem tabela: uma linha vazia', (pilha) => pilha.push([[]]));
+  if (!fontes.length) passo('Começar', 'sem tabela: uma linha vazia', (pilha) => { pilha.push([[]]); });
 
   fontes.forEach((fonte, i) => {
     const filtros = porFonte[i];
     const passa = condicao(filtros, fonte.escopo);
-    passo('Ler', fonte.nome + (filtros.length ? `, só onde ${mostrarTodos(filtros)}` : ''), (pilha) => {
-      pilha.push(filtros.length ? fonte.linhas.filter(passa) : fonte.linhas);
+    passo('Ler', (fonte.nome ?? fonte.apelido) + (filtros.length ? `, só onde ${mostrarTodos(filtros)}` : ''), (pilha) => {
+      pilha.push(filtros.length ? fonte.origem.linhas.filter(passa) : fonte.origem.linhas);
     });
     if (i > 0) {
       const { detalhe, juntar } = planejarJuncao(fonte, fontes.slice(0, i).flatMap((f) => f.escopo));
@@ -51,11 +54,13 @@ export function planejar(consulta, tabelas) {
   const agrupada = consulta.grupos.length > 0 || consulta.tendo
     || [...saida, ...ordem].some(({ expr }) => contemAgregacao(expr));
 
+  let largura = escopo.length;
   if (agrupada) {
     const grupos = consulta.grupos.map((g) => resolverGrupo(g, saida, escopo));
     const { agregacoes, trocar, agrupar } = planejarGrupos(grupos, escopo);
     for (const item of [...saida, ...ordem]) item.expr = trocar(item.expr);
     const tendo = consulta.tendo && trocar(consulta.tendo);
+    largura = grupos.length + agregacoes.length;
 
     const por = grupos.length ? `por ${grupos.map((g) => escrever(g)).join(', ')}` : 'tudo num grupo só';
     const calculos = agregacoes.map((a) => escrever(a.expr)).join(', ');
@@ -64,6 +69,11 @@ export function planejar(consulta, tabelas) {
       const passa = condicao([tendo], escopo);
       passo('Filtrar grupos', escrever(consulta.tendo), noTopo((linhas) => linhas.filter(passa)));
     }
+  }
+
+  // Funções de janela: depois de agrupar e antes do SELECT, com todas as linhas ainda à mão.
+  for (const { detalhe, calcular } of planejarJanelas([...saida, ...ordem], escopo, largura)) {
+    passo('Calcular janela', detalhe, noTopo(calcular));
   }
 
   // SELECT. As chaves do ORDER BY são calculadas junto, porque depois daqui as
@@ -76,7 +86,7 @@ export function planejar(consulta, tabelas) {
   if (consulta.distinto) passo('Tirar repetidas', 'linhas iguais viram uma', noTopo(tirarRepetidas));
   if (ordem.length) {
     const texto = consulta.ordem.map((o) => escrever(o.expr) + (o.desc ? ' desc' : '')).join(', ');
-    passo('Ordenar', texto, noTopo((linhas) => linhas.sort(porChaves(ordem))));
+    passo('Ordenar', texto, noTopo((linhas) => linhas.sort(porChaves(ordem.map((o) => o.desc)))));
   }
   const { limite, pular } = consulta;
   if (limite !== null || pular) {
@@ -92,14 +102,16 @@ export function planejar(consulta, tabelas) {
 function reunirFontes({ de, juncoes }, tabelas) {
   const nomes = [...tabelas.keys()];
   const fontes = (de ? [de, ...juncoes] : []).map((ref) => {
+    if (ref.origem) return { ...ref, escopo: ref.origem.colunas.map((c) => ({ tabela: ref.apelido, nome: c.nome })) };
     const nome = nomes.find((t) => t.toLowerCase() === ref.nome.toLowerCase());
     if (!nome) {
       const parecida = maisParecido(ref.nome, nomes);
       const dica = parecida ? `Você quis dizer "${parecida}"?` : `Existem: ${nomes.join(', ') || 'nenhuma'}.`;
       throw new ErroSql(`Tabela "${ref.nome}" não encontrada. ${dica}`, ref.pos);
     }
-    const { colunas, linhas } = tabelas.get(nome);
-    return { ...ref, linhas, escopo: colunas.map((c) => ({ tabela: ref.apelido, nome: c.nome })) };
+    // As linhas são lidas só na hora de rodar: as de uma subconsulta ainda não existem.
+    const origem = tabelas.get(nome);
+    return { ...ref, origem, escopo: origem.colunas.map((c) => ({ tabela: ref.apelido, nome: c.nome })) };
   });
 
   const apelidos = new Set();
@@ -175,76 +187,6 @@ function porApelido(expr, saida) {
   return saida.find((c) => c.apelido?.toLowerCase() === expr.nome.toLowerCase())?.expr ?? null;
 }
 
-// Depois de agrupar, a linha passa a ser [valor de cada grupo..., cada agregação...].
-// `trocar` reescreve as expressões para ler dessas posições.
-function planejarGrupos(grupos, escopo) {
-  const posicoes = new Map(grupos.map((g, i) => [chave(g, escopo), i]));
-  const agregacoes = [];
-  const naPosicao = (indice, pos) => ({ tipo: 'posicao', indice, filhos: [], pos });
-
-  function trocar(expr) {
-    const id = chave(expr, escopo);
-    if (posicoes.has(id)) return naPosicao(posicoes.get(id), expr.pos);
-
-    if (expr.tipo === 'funcao' && AGREGACOES.has(expr.nome)) {
-      conferirAgregacao(expr);
-      const valor = expr.estrela ? () => 1 : compilar(expr.filhos[0], escopo);
-      posicoes.set(id, grupos.length + agregacoes.length);
-      agregacoes.push({ expr, valor, criar: AGREGACOES.get(expr.nome) });
-      return naPosicao(posicoes.get(id), expr.pos);
-    }
-    if (expr.tipo === 'coluna') {
-      throw new ErroSql(
-        `"${expr.nome}" tem vários valores em cada grupo. Ponha no GROUP BY ou dentro de uma função, como max(${expr.nome}).`,
-        expr.pos,
-      );
-    }
-    return { ...expr, filhos: expr.filhos.map(trocar) };
-  }
-
-  const chaves = grupos.map((g) => compilar(g, escopo));
-  const novoGrupo = (valores) => ({ valores, contas: agregacoes.map(novaConta) });
-
-  function agrupar(linhas) {
-    const achados = new Map();
-    // Sem GROUP BY existe sempre um grupo, mesmo sem linhas: count(*) devolve 0.
-    if (!grupos.length) achados.set('[]', novoGrupo([]));
-
-    for (const linha of linhas) {
-      const valores = chaves.map((f) => f(linha));
-      const id = JSON.stringify(valores);
-      if (!achados.has(id)) achados.set(id, novoGrupo(valores));
-      for (const conta of achados.get(id).contas) conta.incluir(linha);
-    }
-    return [...achados.values()].map((g) => [...g.valores, ...g.contas.map((c) => c.resultado())]);
-  }
-
-  return { agregacoes, trocar, agrupar };
-}
-
-function conferirAgregacao({ nome, filhos, estrela, pos }) {
-  if (estrela && nome !== 'count') throw new ErroSql(`${nome}(*) não existe. Use ${nome}(coluna).`, pos);
-  if (!estrela && filhos.length !== 1) throw new ErroSql(`${nome}() precisa de uma coluna.`, pos);
-  if (filhos.some(contemAgregacao)) throw new ErroSql('Uma função de grupo não pode ficar dentro de outra.', pos);
-}
-
-function novaConta({ expr, valor, criar }) {
-  const { numerica, incluir, resultado } = criar();
-  const vistos = expr.distinto ? new Set() : null;
-  return {
-    resultado,
-    incluir(linha) {
-      const v = valor(linha);
-      if (v === null || vistos?.has(v)) return;
-      if (numerica && typeof v !== 'number') {
-        throw new ErroSql(`${expr.nome}() só funciona com número, e "${v}" é ${nomeDoTipo(v)}.`, expr.pos);
-      }
-      vistos?.add(v);
-      incluir(v);
-    },
-  };
-}
-
 // ---- DISTINCT e ORDER BY ----
 
 // Com DISTINCT, ordenar por algo que não aparece no resultado é ambíguo: linhas
@@ -262,17 +204,4 @@ function tirarRepetidas(linhas) {
     if (!vistas.has(id)) vistas.set(id, linha);
   }
   return [...vistas.values()];
-}
-
-// Nulos ficam no fim em ASC e no começo em DESC, como no PostgreSQL.
-function porChaves(ordem) {
-  return (a, b) => {
-    for (let i = 0; i < ordem.length; i++) {
-      const x = a.chaves[i], y = b.chaves[i];
-      if (x === y) continue;
-      const r = x === null ? 1 : y === null ? -1 : comparar(x, y);
-      if (r !== 0) return ordem[i].desc ? -r : r;
-    }
-    return 0;
-  };
 }

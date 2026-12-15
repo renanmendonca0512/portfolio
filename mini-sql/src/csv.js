@@ -1,5 +1,15 @@
 import { RESERVADAS } from './lexico.js';
 
+// O Excel em português ainda salva CSV em Windows-1252 quando não se escolhe "CSV UTF-8".
+export function decodificar(bytes) {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error('Este é um arquivo do Excel (.xlsx). Salve como CSV e abra de novo.');
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
 // Lê um CSV inteiro: aspas, quebra de linha dentro de campo e separador automático.
 export function lerCsv(texto) {
   const conteudo = texto.replace(/^﻿/, '');
@@ -77,7 +87,23 @@ function descobrirTipo(linhas, i) {
   if (todos(COM_VIRGULA)) {
     return { tipo: 'número', converter: (v) => Number(v.replaceAll('.', '').replace(',', '.')) };
   }
+  // 25/03/2026 vira 2026-03-25, que ordena e compara na ordem do calendário. Basta uma data
+  // impossível, como 31/04, para a coluna ficar como texto: nada é adivinhado.
+  if (valores.length && valores.every((v) => emIso(v) !== null)) return { tipo: 'data', converter: (v) => emIso(v.trim()) };
   return { tipo: 'texto', converter: (v) => v };
+}
+
+const BRASILEIRA = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (\d{2}:\d{2}(?::\d{2})?))?$/;
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function emIso(texto) {
+  const br = BRASILEIRA.exec(texto);
+  const partes = br ? [br[3], br[2], br[1]] : ISO.exec(texto)?.slice(1);
+  if (!partes) return null;
+  const [ano, mes, dia] = partes.map(Number);
+  if (mes < 1 || mes > 12 || dia < 1 || dia > new Date(Date.UTC(ano, mes, 0)).getUTCDate()) return null;
+  const data = partes.map((p) => p.padStart(2, '0')).join('-');
+  return br?.[4] ? `${data} ${br[4]}` : data;
 }
 
 // "Vendas 2026.csv" vira vendas_2026, para não precisar de aspas na consulta.

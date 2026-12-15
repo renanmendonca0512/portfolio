@@ -57,12 +57,20 @@ function ramos(lista) {
     el('li', {}, el('span', {}, nome), ...(filhos?.length ? [ramos(filhos)] : []))));
 }
 
-function daConsulta({ colunas, distinto, de, juncoes, onde, grupos, tendo, ordem, limite, pular }) {
-  const apelido = (t) => (t.apelido === t.nome ? t.nome : `${t.nome} como ${t.apelido}`);
+function daTabela(ref, prefixo) {
+  if (ref.consulta) return { nome: `${prefixo}${ref.apelido} =`, filhos: daConsulta(ref.consulta) };
+  return { nome: prefixo + (ref.apelido === ref.nome ? ref.nome : `${ref.nome} como ${ref.apelido}`) };
+}
+
+function daConsulta({ com, colunas, distinto, de, juncoes, onde, grupos, tendo, ordem, limite, pular }) {
   return [
+    ...com.map((c) => ({ nome: `with ${c.nome}`, filhos: daConsulta(c.consulta) })),
     { nome: distinto ? 'select distinct' : 'select', filhos: colunas.map(daColuna) },
-    de && { nome: 'from', filhos: [{ nome: apelido(de) }] },
-    ...juncoes.map((j) => ({ nome: `${j.esquerda ? 'left join' : 'join'} ${apelido(j)}`, filhos: [daExpressao(j.em)] })),
+    de && { nome: 'from', filhos: [daTabela(de, '')] },
+    ...juncoes.map((j) => {
+      const { nome, filhos = [] } = daTabela(j, j.esquerda ? 'left join ' : 'join ');
+      return { nome, filhos: [...filhos, { nome: 'on', filhos: [daExpressao(j.em)] }] };
+    }),
     onde && { nome: 'where', filhos: [daExpressao(onde)] },
     grupos.length && { nome: 'group by', filhos: grupos.map(daExpressao) },
     tendo && { nome: 'having', filhos: [daExpressao(tendo)] },
@@ -82,7 +90,19 @@ function daColuna(coluna) {
 }
 
 function daExpressao(expr) {
+  if (expr.consulta) return { nome: expr.tipo === 'em' ? 'in' : 'subconsulta', filhos: [...expr.filhos.map(daExpressao), ...daConsulta(expr.consulta)] };
+  if (expr.tipo === 'janela') return daJanela(expr);
   if (!expr.filhos.length) return { nome: escrever(expr) };
   const nome = expr.tipo === 'funcao' ? `${expr.nome}()${expr.distinto ? ' distinct' : ''}` : expr.tipo === 'nulo' ? 'is null' : expr.tipo;
   return { nome, filhos: expr.filhos.map(daExpressao) };
+}
+
+function daJanela({ nome, filhos, quantos: { args, partes }, descendentes }) {
+  const nos = filhos.map(daExpressao);
+  const bloco = (titulo, lista) => (lista.length ? [{ nome: titulo, filhos: lista }] : []);
+  const ordem = nos.slice(args + partes).map((no, i) => (descendentes[i] ? { nome: 'desc', filhos: [no] } : no));
+  return {
+    nome: `${nome}() over`,
+    filhos: [...nos.slice(0, args), ...bloco('partition by', nos.slice(args, args + partes)), ...bloco('order by', ordem)],
+  };
 }

@@ -44,6 +44,32 @@ order by c.nome`],
 from vendas
 group by faixa
 order by faixa`],
+  ['Os 3 que mais vendem em cada unidade', `-- O WITH dá nome a uma consulta. O OVER numera sem juntar linhas.
+with por_pessoa as (
+  select c.unidade, c.nome, sum(v.credito) as total
+  from vendas v
+  join consultores c on c.id = v.consultor_id
+  group by c.unidade, c.nome
+),
+posicoes as (
+  select unidade, nome, total,
+         rank() over (partition by unidade order by total desc) as posicao
+  from por_pessoa
+)
+select unidade, posicao, nome, total
+from posicoes
+where posicao <= 3
+order by unidade, posicao`],
+  ['Mês a mês, com acumulado', `with meses as (
+  select substr(vendida_em, 1, 7) as mes, sum(credito) as total
+  from vendas
+  group by mes
+)
+select mes, total,
+       total - lag(total) over (order by mes) as diferenca,
+       sum(total) over (order by mes) as acumulado
+from meses
+order by mes`],
   ['Um erro, para ver o aviso', `select nome, unidad
 from consultores
 where unidade = 'Norte'`],

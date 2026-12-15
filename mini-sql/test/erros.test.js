@@ -31,6 +31,18 @@ const casos = [
   ['select id from vendas limit 1.5', '1.5', /número inteiro/],
   ['select distinct id from vendas order by mes', 'mes', /DISTINCT/],
   ['select id from vendas where id not 3', '3', /IN, LIKE ou BETWEEN/],
+  ['select id from (select id from vendas)', ')', /precisa de um apelido/, 38],
+  ['select id from vendas where id in (select id, mes from vendas)', 'in (', /uma coluna só, e tem 2/],
+  ['select id from vendas where id = (select id from vendas)', '(select', /trouxe 2 linhas/],
+  ['select id from vendas v where id in (select id from metas where v.id = 1)', 'v.id', /não encontrada/],
+  ['select id from vendas where mes in (select id from vendas)', 'in (', /comparar texto com número/],
+  ['select id from vendas where row_number() over () = 1', 'row_number', /só pode ficar no SELECT/],
+  ['select upper(mes) over () from vendas', 'upper', /não funciona com OVER/],
+  ['select row_number(id) over () from vendas', 'row_number', /argumentos errados/],
+  ['select count(distinct id) over () from vendas', 'count', /DISTINCT não funciona/],
+  ['select row_number() from vendas', 'row_number', /Função desconhecida/],
+  ['with t as (select id from vendas), t as (select 1) select * from t', 't as (select 1', /duas vezes/],
+  ['with t as (select id from vendas) select credito from t', 'credito', /não encontrada/],
   ['select vendas.id from vendas, metas', ',', /Esperava o fim/],
 ];
 for (const [sql, trecho, mensagem, pos = sql.indexOf(trecho)] of casos) {
@@ -57,6 +69,18 @@ test('LIKE com muitos % não trava', () => {
   const inicio = performance.now();
   executar(`select '${'a'.repeat(3000)}' like '${'%a'.repeat(30)}%b'`, tabelas);
   assert.ok(performance.now() - inicio < 1000);
+});
+
+test('a árvore mostrada não carrega as linhas da subconsulta', () => {
+  const { arvore, plano } = executar('with t as (select id from vendas) select * from t where id in (select id from t)', tabelas);
+  assert.ok(!JSON.stringify(arvore).includes('"linhas"'));
+  assert.equal(plano.find((p) => p.nome === 'Guardar t').linhas, 2);
+});
+
+test('with, over e partition continuam valendo como nome de coluna', () => {
+  const t = new Map([['t', { colunas: [{ nome: 'over' }, { nome: 'partition' }, { nome: 'with' }], linhas: [[1, 2, 3]] }]]);
+  assert.deepEqual(executar('select over, partition, (with) from t where over = 1', t).linhas, [[1, 2, 3]]);
+  assert.deepEqual(executar('select count(*) over from t', t).titulos, ['over']);
 });
 
 test('a consulta não altera a tabela de origem', () => {

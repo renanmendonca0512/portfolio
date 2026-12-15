@@ -1,7 +1,7 @@
 // node cli.js "select segmento, count(*) from vendas group by segmento" dados/vendas.csv
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { lerCsv, nomeDaTabela } from './src/csv.js';
+import { decodificar, lerCsv, nomeDaTabela } from './src/csv.js';
 import { ErroSql, apontar } from './src/erro.js';
 import { executar } from './src/motor.js';
 
@@ -18,7 +18,7 @@ if (!sql || !arquivos.length) {
 try {
   const tabelas = new Map();
   for (const arquivo of arquivos) {
-    tabelas.set(nomeDaTabela(basename(arquivo)), lerCsv(await readFile(arquivo, 'utf8')));
+    tabelas.set(nomeDaTabela(basename(arquivo)), lerCsv(decodificar(await readFile(arquivo))));
   }
   const { titulos, linhas, plano } = executar(sql, tabelas);
   imprimir(titulos, linhas);

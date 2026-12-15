@@ -1,4 +1,4 @@
-import { nomeDaTabela } from '../src/csv.js';
+import { decodificar, nomeDaTabela } from '../src/csv.js';
 import { EXEMPLOS } from './exemplos.js';
 import { MotorRemoto } from './motor-remoto.js';
 import { abas } from './visoes.js';
@@ -32,7 +32,7 @@ async function abrirArquivos(arquivos) {
   for (const arquivo of arquivos) {
     try {
       if (arquivo.size > TAMANHO_MAXIMO) throw new Error('o limite é de 50 MB.');
-      const nome = await adicionarTabela(arquivo.name, await arquivo.text());
+      const nome = await adicionarTabela(arquivo.name, decodificar(new Uint8Array(await arquivo.arrayBuffer())));
       document.getElementById(`tabela-${nome}`).open = true;
       $('#situacao').textContent = `Tabela ${nome} pronta.`;
     } catch (erro) {

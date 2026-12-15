@@ -60,6 +60,13 @@ export function compilar(expr, escopo) {
       return combina(a, b);
     });
     case 'in': return pertence(f, pos);
+    case 'em': return pertenceAConsulta(f[0], expr.origem, pos);
+    case 'escalar': return () => {
+      const { linhas } = expr.origem;
+      if (linhas.length > 1) throw new ErroSql(`Aqui cabe um valor só, e a subconsulta trouxe ${linhas.length} linhas.`, pos);
+      return linhas.length ? linhas[0][0] : null;
+    };
+    case 'janela': throw new ErroSql('Função com OVER só pode ficar no SELECT ou no ORDER BY, e não dentro de outra.', pos);
     case 'caso': return (linha) => {
       let i = 0;
       while (i < f.length - 1 && logico(f[i](linha), pos) !== true) i += 2;
@@ -110,6 +117,20 @@ function pertence([alvo, ...itens], pos) {
       }
     }
     return temNulo ? null : false;
+  };
+}
+
+// O conjunto só é montado na primeira linha, quando a subconsulta já rodou.
+function pertenceAConsulta(alvo, origem, pos) {
+  let conjunto = null, exemplo;
+  return (linha) => {
+    conjunto ??= new Set(origem.linhas.map(([v]) => v));
+    if (!conjunto.size) return false; // nada está numa lista vazia, nem o nulo
+    const x = alvo(linha);
+    if (x === null) return null;
+    exemplo ??= [...conjunto].find((v) => v !== null) ?? null;
+    if (exemplo !== null) exigirMesmoTipo(x, exemplo, pos);
+    return conjunto.has(x) ? true : conjunto.has(null) ? null : false;
   };
 }
 
@@ -199,8 +220,18 @@ export function escrever(expr, nomear = nomeCompleto) {
     case 'negativo': return `-(${f[0]})`;
     case 'in': return `${f[0]} in (${f.slice(1).join(', ')})`;
     case 'caso': return `case(${f.join(', ')})`;
+    case 'em': return `${f[0]} in (${expr.nome ?? 'subconsulta'})`;
+    case 'escalar': return `(${expr.nome ?? 'subconsulta'})`;
+    case 'janela': return escreverJanela(expr, f);
     default: return `(${f[0]} ${expr.tipo} ${f[1]})`;
   }
+}
+
+function escreverJanela({ nome, estrela, quantos, descendentes }, f) {
+  const partes = f.slice(quantos.args, quantos.args + quantos.partes);
+  const ordem = f.slice(quantos.args + quantos.partes).map((texto, i) => texto + (descendentes[i] ? ' desc' : ''));
+  const regra = [partes.length && `partition by ${partes.join(', ')}`, ordem.length && `order by ${ordem.join(', ')}`].filter(Boolean).join(' ');
+  return `${nome}(${estrela ? '*' : f.slice(0, quantos.args).join(', ')}) over (${regra})`;
 }
 
 // "total" e "v.total" podem ser a mesma coluna; pela posição, isso fica claro.
