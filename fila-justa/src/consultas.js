@@ -3,7 +3,7 @@ import { ErroDeRegra } from './erro.js';
 export function painelDoGestor(db) {
   return {
     consultores: db.todos(`
-      select c.id, c.nome, c.ativo, c.limite, c.segmentos, c.dias, c.entra, c.sai,
+      select c.id, c.nome, c.email, c.ativo, c.limite, c.segmentos, c.dias, c.entra, c.sai,
              count(*) filter (where l.situacao = 'aceito') as em_atendimento,
              count(*) filter (where l.situacao = 'oferecido') as oferecidos,
              count(*) filter (where l.situacao = 'encerrado') as encerrados,
@@ -25,7 +25,7 @@ export function painelDoGestor(db) {
 }
 
 export function historico(db, lead) {
-  const achado = db.um('select id, nome, telefone, segmento, origem, recebido_em, situacao from leads where id = ?', lead);
+  const achado = db.um('select id, nome, telefone, segmento, origem, recebido_em, situacao, apagado_em from leads where id = ?', lead);
   if (!achado) throw new ErroDeRegra('Lead não encontrado.', 404);
   const decisoes = db.todos(`
     select d.id, d.em, d.resposta, d.respondida_em, d.avaliacao, c.nome as consultor, g.nome as feita_por

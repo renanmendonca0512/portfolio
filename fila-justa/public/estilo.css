@@ -46,7 +46,7 @@ td small { display: block; }
 meter { width: 9rem; max-width: 100%; height: 12px; }
 .ajuste { display: flex; gap: .5rem; }
 .ajuste input { width: 5rem; }
-.ajuste button { min-width: 5rem; }
+.ajuste button { min-width: 5rem; white-space: nowrap; }
 
 .leads-e-detalhe { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; align-items: start; }
 .leads { max-height: 70vh; overflow-y: auto; border-top: 1px solid var(--linha); }
@@ -76,3 +76,19 @@ article td:nth-child(3) { white-space: nowrap; }
   .lista li { grid-template-columns: 1fr auto; gap: .4rem 1rem; }
   .lista li button { grid-column: 1 / -1; justify-self: start; }
 }
+
+dialog { width: min(34rem, calc(100vw - 2rem)); padding: 1.4rem 1.6rem; border: 1px solid var(--linha); border-radius: 6px; background: var(--fundo); color: var(--texto); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h2 { margin-top: 0; }
+.formulario { display: grid; gap: .9rem; max-width: 34rem; margin-top: 1rem; }
+.campo { display: grid; gap: .2rem; min-width: 0; }
+.campo span, legend { color: var(--texto-2); }
+.campo input { width: 100%; padding-block: .45rem; }
+fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; }
+legend { padding: 0; margin-bottom: .2rem; }
+.caixa { display: inline-flex; gap: .4rem; align-items: center; }
+.lado-a-lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .9rem; }
+.senha { margin: .9rem 0; font-size: 1.2rem; }
+.senha code { padding: .3rem .6rem; background: var(--fundo-2); border-radius: 4px; user-select: all; }
+p.acoes { margin-top: .9rem; }
+#recado:not(:empty) { margin-top: 1rem; }

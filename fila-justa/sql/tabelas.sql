@@ -4,6 +4,8 @@ create table if not exists consultores (
   nome        text not null,
   email       text not null unique,
   senha_hash  text not null,
+  -- 1: a senha foi sorteada pelo sistema, e a pessoa precisa criar a dela antes de usar o resto.
+  senha_provisoria integer not null default 0 check (senha_provisoria in (0, 1)),
   perfil      text not null check (perfil in ('gestor', 'consultor')),
   ativo       integer not null default 1 check (ativo in (0, 1)),
   -- Quantos leads a pessoa consegue atender ao mesmo tempo.
@@ -28,11 +30,15 @@ create table if not exists leads (
   situacao        text not null default 'aguardando' check (situacao in ('aguardando', 'oferecido', 'aceito', 'encerrado')),
   consultor_id    integer references consultores,
   responder_ate   text,
+  encerrado_em    text,
+  -- Quando o nome e o telefone foram apagados. O resto fica, para as contas não mudarem.
+  apagado_em      text,
   check ((situacao = 'aguardando') = (consultor_id is null)),
   check ((situacao = 'oferecido') = (responder_ate is not null))
 ) strict;
 create index if not exists leads_por_consultor on leads (consultor_id, situacao);
 create index if not exists leads_por_situacao on leads (situacao, recebido_em);
+create index if not exists leads_por_telefone on leads (telefone, consultor_id);
 
 -- Cada vez que a fila decidiu algo, com a avaliação de todos os consultores naquele
 -- instante. Nunca é alterada, só recebe a resposta.

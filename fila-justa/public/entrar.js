@@ -1,6 +1,9 @@
 const formulario = document.querySelector('#entrar');
 const erro = document.querySelector('#erro');
 const botao = formulario.querySelector('button');
+if (new URLSearchParams(location.search).get('senha') === 'trocada') {
+  document.querySelector('#recado').textContent = 'Senha trocada. Entre com a nova.';
+}
 
 formulario.addEventListener('submit', async (evento) => {
   evento.preventDefault();

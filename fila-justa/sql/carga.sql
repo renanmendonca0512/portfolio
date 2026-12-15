@@ -7,7 +7,11 @@ select c.id, c.nome, c.ativo, c.limite, c.segmentos, c.dias, c.entra, c.sai,
        (select count(*) from decisoes d
          where d.lead_id = :lead and d.consultor_id = c.id and d.resposta = 'passou') as passou,
        (select count(*) from decisoes d
-         where d.lead_id = :lead and d.consultor_id = c.id and d.resposta = 'venceu') as venceu
+         where d.lead_id = :lead and d.consultor_id = c.id and d.resposta = 'venceu') as venceu,
+       -- Quem já atendeu este telefone conhece o cliente.
+       exists (select 1 from leads novo
+                 join leads l on l.telefone = novo.telefone and l.id <> novo.id
+                where novo.id = :lead and l.consultor_id = c.id and l.situacao in ('aceito', 'encerrado')) as conhece
   from consultores c
  where c.perfil = 'consultor'
  order by c.id

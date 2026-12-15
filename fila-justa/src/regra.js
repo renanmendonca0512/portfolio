@@ -16,13 +16,14 @@ export function avaliar(equipe, { segmento }, local) {
       c.passou > 0 && 'já passou este lead',
       c.venceu >= MAXIMO_SEM_RESPOSTA && `não respondeu ${c.venceu} vezes`,
     ].filter(Boolean);
-    return { id: c.id, nome: c.nome, abertos: c.abertos, limite: c.limite, sem_resposta: c.venceu, ultimo_lead: c.ultimo_lead, motivos };
+    return { id: c.id, nome: c.nome, abertos: c.abertos, limite: c.limite, sem_resposta: c.venceu, conhece: Boolean(c.conhece), ultimo_lead: c.ultimo_lead, motivos };
   });
 
-  // Entre os aptos: primeiro quem ainda não deixou este lead vencer; depois, quem ficaria
-  // mais folgado com ele; depois, quem está há mais tempo sem receber.
+  // Entre os aptos: primeiro quem ainda não deixou este lead vencer; depois, quem já atendeu
+  // este cliente; depois, quem ficaria mais folgado; por fim, quem está há mais tempo sem receber.
   const aptos = avaliados.filter((c) => !c.motivos.length).sort((a, b) =>
     a.sem_resposta - b.sem_resposta
+    || b.conhece - a.conhece
     || (a.abertos + 1) * b.limite - (b.abertos + 1) * a.limite
     || (a.ultimo_lead ?? '').localeCompare(b.ultimo_lead ?? '')
     || a.id - b.id);

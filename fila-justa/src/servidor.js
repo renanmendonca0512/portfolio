@@ -3,7 +3,7 @@ import { abrirBanco, ARQUIVO } from './banco.js';
 import { configuracao } from './configuracao.js';
 import { criarFila } from './fila.js';
 
-const { porta, minutos, ...opcoes } = configuracao();
+const { porta, minutos, diasDeGuarda, ...opcoes } = configuracao();
 const db = abrirBanco(ARQUIVO);
 const fila = criarFila(db, { minutos });
 const servidor = criarApp(db, fila, opcoes).listen(porta, (erro) => {
@@ -13,17 +13,23 @@ const servidor = criarApp(db, fila, opcoes).listen(porta, (erro) => {
 
 // Prazos vencem e expedientes começam sem que ninguém clique em nada. O prazo está no
 // banco: se o servidor ficar parado, a primeira volta põe tudo em dia.
-const relogio = setInterval(() => {
+const repetir = (nome, fazer, ms) => setInterval(() => {
   try {
-    fila.distribuir();
+    fazer();
   } catch (erro) {
-    console.error('Falha ao distribuir:', erro.message);
+    console.error(`Falha ao ${nome}:`, erro.message);
   }
-}, 5_000);
+}, ms);
+const limpar = () => {
+  const quantos = fila.apagarAntigos(diasDeGuarda);
+  if (quantos) console.log(`Dados pessoais de ${quantos} lead(s) com mais de ${diasDeGuarda} dias foram apagados.`);
+};
+limpar();
+const relogios = [repetir('distribuir', fila.distribuir, 5_000), repetir('apagar leads antigos', limpar, 3_600_000)];
 
 for (const sinal of ['SIGINT', 'SIGTERM']) {
   process.once(sinal, () => {
-    clearInterval(relogio);
+    relogios.forEach(clearInterval);
     servidor.close(() => {
       db.fechar();
       process.exit(0);

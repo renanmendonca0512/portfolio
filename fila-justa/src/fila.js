@@ -1,4 +1,5 @@
 import { lerSql } from './banco.js';
+import { lerCadastro } from './equipe.js';
 import { ErroDeRegra } from './erro.js';
 import { avaliar, horaDeBrasilia } from './regra.js';
 
@@ -69,8 +70,8 @@ export function criarFila(db, { minutos = 5, agora = () => new Date() } = {}) {
     distribuir: () => db.transacao(distribuirSemTransacao),
 
     receber: ({ codigo, conteudoHash, nome, telefone, segmento, origem }) => mudar(() => {
-      const anterior = db.um('select id, conteudo_hash from leads where codigo = ?', codigo);
-      if (anterior && anterior.conteudo_hash !== conteudoHash) {
+      const anterior = db.um('select id, conteudo_hash, apagado_em from leads where codigo = ?', codigo);
+      if (anterior && !anterior.apagado_em && anterior.conteudo_hash !== conteudoHash) {
         throw new ErroDeRegra('Este código já foi usado com outro conteúdo.', 409);
       }
       if (anterior) return { id: anterior.id, repetido: true };
@@ -99,13 +100,15 @@ export function criarFila(db, { minutos = 5, agora = () => new Date() } = {}) {
 
     encerrar: (consultor, lead) => mudar(() => {
       meuLead(consultor, lead, 'aceito');
-      db.gravar("update leads set situacao = 'encerrado' where id = ?", lead);
+      db.gravar("update leads set situacao = 'encerrado', encerrado_em = ? where id = ?", iso(), lead);
     }),
 
-    // O gestor pode passar por cima da regra, e isso fica registrado no nome dele.
+    // O gestor pode passar por cima da regra, e isso fica registrado no nome dele. Vale também
+    // para lead já aceito: é como os clientes de quem saiu da empresa chegam a outra pessoa.
     atribuir: (gestor, lead, consultor) => mudar(() => {
-      const achado = db.um("select situacao from leads where id = ? and situacao in ('aguardando', 'oferecido')", lead);
-      if (!achado) throw new ErroDeRegra('Só dá para atribuir um lead que ainda não foi aceito.', 409);
+      const achado = db.um("select situacao, consultor_id from leads where id = ? and situacao <> 'encerrado'", lead);
+      if (!achado) throw new ErroDeRegra('Este lead não está mais aberto.', 409);
+      if (achado.situacao === 'aceito' && achado.consultor_id === consultor) throw new ErroDeRegra('O lead já está com esta pessoa.', 409);
       if (!db.um("select 1 from consultores where id = ? and perfil = 'consultor'", consultor)) {
         throw new ErroDeRegra('Consultor não encontrado.', 404);
       }
@@ -115,14 +118,50 @@ export function criarFila(db, { minutos = 5, agora = () => new Date() } = {}) {
       db.gravar("update leads set situacao = 'aceito', consultor_id = ?, responder_ate = null where id = ?", consultor, lead);
     }),
 
-    ajustar: (consultor, { ativo, limite }) => mudar(() => {
-      if (typeof ativo !== 'boolean' || !Number.isInteger(limite) || limite < 1 || limite > 200) {
-        throw new ErroDeRegra('O limite vai de 1 a 200 leads.');
-      }
-      if (!db.um("select 1 from consultores where id = ? and perfil = 'consultor'", consultor)) {
-        throw new ErroDeRegra('Consultor não encontrado.', 404);
-      }
-      db.gravar('update consultores set ativo = ?, limite = ? where id = ?', Number(ativo), limite, consultor);
+    // Só o que veio em `mudancas` é alterado.
+    ajustar: (consultor, mudancas) => mudar(() => {
+      const atual = db.um("select nome, ativo, limite, segmentos, dias, entra, sai from consultores where id = ? and perfil = 'consultor'", consultor);
+      if (!atual) throw new ErroDeRegra('Consultor não encontrado.', 404);
+      const c = lerCadastro({
+        ...atual, ativo: Boolean(atual.ativo), segmentos: JSON.parse(atual.segmentos), dias: JSON.parse(atual.dias), ...mudancas,
+      });
+      db.gravar(
+        'update consultores set nome = ?, ativo = ?, limite = ?, segmentos = ?, dias = ?, entra = ?, sai = ? where id = ?',
+        c.nome, Number(c.ativo), c.limite, JSON.stringify(c.segmentos), JSON.stringify(c.dias), c.entra, c.sai, consultor,
+      );
+    }),
+
+    // O cliente pediu para apagar os dados dele: vale para tudo o que veio do mesmo telefone.
+    apagarCliente: (lead) => mudar(() => {
+      const achado = db.um('select telefone from leads where id = ? and apagado_em is null', lead);
+      if (!achado) throw new ErroDeRegra('Lead não encontrado, ou já apagado.', 404);
+      const todos = db.todos('select id, situacao from leads where telefone = ?', achado.telefone);
+      todos.forEach(esquecer);
+      return todos.length;
+    }),
+
+    // Prazo de guarda. Conta do encerramento ou, se ninguém nunca atendeu, da chegada.
+    apagarAntigos: (dias) => mudar(() => {
+      const corte = new Date(agora().getTime() - dias * 86_400_000).toISOString();
+      const antigos = db.todos(`
+        select id, situacao from leads
+         where apagado_em is null
+           and ((situacao = 'encerrado' and encerrado_em < ?) or (situacao = 'aguardando' and recebido_em < ?))`, corte, corte);
+      antigos.forEach(esquecer);
+      return antigos.length;
     }),
   };
+
+  // Lead atendido perde nome e telefone, mas continua nas contas da equipe. O que ninguém
+  // atendeu sai inteiro.
+  function esquecer({ id, situacao }) {
+    if (situacao === 'aguardando' || situacao === 'oferecido') {
+      db.gravar('delete from leads where id = ?', id);
+      return;
+    }
+    db.gravar(`
+      update leads set nome = 'Dados apagados', telefone = '', conteudo_hash = '', apagado_em = ?,
+                       situacao = 'encerrado', encerrado_em = coalesce(encerrado_em, ?)
+       where id = ?`, iso(), iso(), id);
+  }
 }

@@ -1,7 +1,6 @@
 import { api } from '../api.js';
-import { SEGMENTOS, botao, dataHora, el, hora, telefone } from '../elementos.js';
-
-const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+import { DIAS, SEGMENTOS, botao, dataHora, el, hora, telefone } from '../elementos.js';
+import { abrirPessoa, mostrarSenha } from './pessoa.js';
 
 export function telaGestor(agir) {
   let escolhido = null;
@@ -15,15 +14,26 @@ export function telaGestor(agir) {
   }
 
   function historia(lead) {
-    const livre = lead.situacao === 'aguardando' || lead.situacao === 'oferecido';
+    const aberto = lead.situacao !== 'encerrado';
     const quem = el('select', { ariaLabel: 'Consultor' }, ...equipe.map((c) => el('option', { value: c.id }, c.nome)));
     return [
       el('h2', {}, lead.nome),
-      el('p', { className: 'apoio' }, `${SEGMENTOS[lead.segmento]}, ${lead.origem}, ${telefone(lead.telefone)}. Chegou em ${dataHora(lead.recebido_em)}.`),
-      livre && el('div', { className: 'acoes' }, quem, botao('Atribuir direto', () => agir(() =>
-        api(`leads/${lead.id}/atribuir`, { metodo: 'POST', corpo: { consultor: Number(quem.value) } })))),
+      el('p', { className: 'apoio' }, `${[SEGMENTOS[lead.segmento], lead.origem, telefone(lead.telefone)].filter(Boolean).join(', ')}. Chegou em ${dataHora(lead.recebido_em)}.`),
+      !lead.apagado_em && el('div', { className: 'acoes' },
+        aberto && quem,
+        aberto && botao(lead.situacao === 'aceito' ? 'Passar para esta pessoa' : 'Atribuir direto', () => agir(() =>
+          api(`leads/${lead.id}/atribuir`, { metodo: 'POST', corpo: { consultor: Number(quem.value) } }))),
+        botao('Apagar dados do cliente', () => apagar(lead))),
       ...lead.decisoes.toReversed().map(decisao),
     ].filter(Boolean);
+  }
+
+  function apagar(lead) {
+    if (!confirm(`Apagar nome e telefone de ${lead.nome} em todos os leads deste número? Não dá para desfazer.`)) return;
+    agir(async () => {
+      await api(`leads/${lead.id}/apagar`, { metodo: 'POST' });
+      escolhido = null;
+    });
   }
 
   function decisao(d) {
@@ -41,27 +51,36 @@ export function telaGestor(agir) {
           el('td', {}, c.posicao ? `${c.posicao}º` : '-'),
           el('td', {}, c.nome),
           el('td', {}, `${c.abertos + 1} de ${c.limite}, ${Math.round(((c.abertos + 1) / c.limite) * 100)}%`),
-          el('td', {}, c.motivos.join('; ') || (c.sem_resposta ? 'não respondeu 1 vez' : 'disponível'))))))));
+          el('td', {}, c.motivos.join('; ') || [c.conhece && 'já atendeu este cliente', c.sem_resposta && 'não respondeu 1 vez'].filter(Boolean).join('; ') || 'disponível')))))));
   }
 
   function linhaDaEquipe(c) {
     const abertos = c.em_atendimento + c.oferecidos;
     const salvar = (mudanca) => agir(() =>
-      api(`consultores/${c.id}`, { metodo: 'PUT', corpo: { ativo: c.ativo, limite: c.limite, ...mudanca } }));
+      api(`consultores/${c.id}`, { metodo: 'PUT', corpo: mudanca }));
     const limite = el('input', { type: 'number', min: 1, max: 200, value: c.limite, ariaLabel: `Limite de ${c.nome}`, onchange: () => salvar({ limite: limite.valueAsNumber }) });
     limite.dataset.foco = `limite-${c.id}`;
     const pausar = botao(c.ativo ? 'Pausar' : 'Ativar', () => salvar({ ativo: !c.ativo }));
     pausar.dataset.foco = `pausar-${c.id}`;
+    const editar = botao('Editar', () => abrirPessoa(c, () => agir(() => {})));
+    editar.dataset.foco = `editar-${c.id}`;
+    const senha = botao('Nova senha', () => {
+      if (!confirm(`Gerar uma senha nova para ${c.nome}? A atual deixa de valer na hora.`)) return;
+      agir(async () => mostrarSenha(await api(`consultores/${c.id}/senha`, { metodo: 'POST' })));
+    });
+    senha.dataset.foco = `senha-${c.id}`;
     return el('tr', { className: c.ativo ? '' : 'fora' },
       el('td', {}, el('b', {}, c.nome), el('small', {}, `${c.segmentos.map((s) => SEGMENTOS[s]).join(', ')}. ${expediente(c)}`)),
       el('td', {}, el('meter', { min: 0, max: c.limite, value: abertos, ariaLabel: 'Carga' }), el('small', {}, `${abertos} de ${c.limite}`)),
       el('td', { className: 'num' }, c.encerrados),
       el('td', { className: 'num' }, c.sem_resposta),
-      el('td', {}, el('span', { className: 'ajuste' }, limite, pausar)));
+      el('td', {}, el('span', { className: 'ajuste' }, limite, pausar, editar, senha)));
   }
 
   function desenhar(tela, { consultores, leads }) {
     equipe = consultores;
+    const cadastrar = botao('Cadastrar consultor', () => abrirPessoa(null, () => agir(() => {})));
+    cadastrar.dataset.foco = 'cadastrar';
     const esperando = leads.filter((l) => l.situacao === 'aguardando').length;
     tela.replaceChildren(
       el('h1', {}, 'Fila de leads'),
@@ -71,6 +90,7 @@ export function telaGestor(agir) {
         el('thead', {}, el('tr', {}, ...['Consultor', 'Carga', 'Encerrados', 'Sem resposta', 'Limite'].map((t, i) =>
           el('th', { scope: 'col', className: i === 2 || i === 3 ? 'num' : '' }, t)))),
         el('tbody', {}, ...consultores.map(linhaDaEquipe)))),
+      el('p', { className: 'acoes' }, cadastrar),
       el('div', { className: 'leads-e-detalhe' },
         el('section', {},
           el('h2', {}, 'Leads'),
@@ -99,6 +119,8 @@ const descrever = ({ situacao, consultor }) => ({
 }[situacao]);
 
 function expediente({ dias, entra, sai }) {
-  const nomes = dias.length === 7 ? 'Todos os dias' : `${DIAS[dias[0]]} a ${DIAS[dias.at(-1)]}`;
+  // "seg a sex" só se forem dias seguidos; senão, um por um.
+  const seguidos = dias.length > 2 && dias.at(-1) - dias[0] === dias.length - 1;
+  const nomes = dias.length === 7 ? 'Todos os dias' : seguidos ? `${DIAS[dias[0]]} a ${DIAS[dias.at(-1)]}` : dias.map((d) => DIAS[d]).join(', ');
   return `${nomes}, ${entra} às ${sai}`;
 }

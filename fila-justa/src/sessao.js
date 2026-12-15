@@ -35,7 +35,7 @@ export function usuarioDaSessao(db, req) {
   const token = lerCookie(req);
   if (!token) return null;
   return db.um(
-    `select u.id, u.nome, u.perfil
+    `select u.id, u.nome, u.perfil, u.senha_provisoria as provisoria
        from sessoes s
        join consultores u on u.id = s.consultor_id
       where s.token_hash = ? and s.expira_em > ?`,

@@ -1,7 +1,8 @@
 import { api } from './api.js';
-import { el } from './elementos.js';
+import { el, janela } from './elementos.js';
 import { telaConsultor } from './telas/consultor.js';
 import { telaGestor } from './telas/gestor.js';
+import { formularioDeSenha } from './telas/senha.js';
 
 const INTERVALO = 5_000;
 const tela = document.querySelector('#tela');
@@ -14,6 +15,19 @@ document.querySelector('#sair').onclick = async () => {
 
 const eu = await api('eu');
 document.querySelector('#quem').textContent = eu.nome;
+const botaoSenha = document.querySelector('#senha');
+botaoSenha.onclick = () => {
+  const fechar = janela('Trocar a senha', formularioDeSenha({ cancelar: () => fechar() }));
+};
+if (eu.provisoria) {
+  botaoSenha.hidden = true;
+  tela.append(
+    el('h1', {}, 'Crie a sua senha'),
+    el('p', { className: 'apoio' }, 'A que você recebeu é provisória. Depois da troca, entre de novo com a nova.'),
+    formularioDeSenha());
+  await new Promise(() => {}); // a página segue só depois do novo acesso
+}
+
 const { rota, desenhar } = eu.perfil === 'gestor' ? telaGestor(agir) : telaConsultor(agir);
 
 let anterior = null;

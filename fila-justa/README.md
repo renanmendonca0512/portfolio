@@ -20,7 +20,7 @@ anúncio. A senha de demonstração é `fila-demo`.
 
 | E-mail | Perfil | O que faz |
 |---|---|---|
-| `gestor@exemplo.test` | Gestor | Vê a fila, o motivo de cada escolha, ajusta limites e pode atribuir direto |
+| `gestor@exemplo.test` | Gestor | Vê a fila e o motivo de cada escolha, cadastra a equipe, atribui direto e apaga dados de clientes |
 | `consultor@exemplo.test` | Consultora | Aceita, passa adiante e encerra os próprios leads |
 
 `npm test` roda os testes.
@@ -32,8 +32,9 @@ anúncio. A senha de demonstração é `fila-demo`.
 **Entre esses, quem recebe:**
 
 1. quem ainda não deixou este mesmo lead vencer;
-2. quem ficaria com a menor carga, contando já com ele: `(leads abertos + 1) ÷ limite`;
-3. quem está há mais tempo sem receber.
+2. quem já atendeu este telefone, porque conhece o cliente;
+3. quem ficaria com a menor carga, contando já com ele: `(leads abertos + 1) ÷ limite`;
+4. quem está há mais tempo sem receber.
 
 O `+ 1` é o que torna a divisão proporcional. Com limites de 5, 10 e 25, quarenta leads terminam exatamente em 5, 10 e
 25, e no caminho ninguém recebe menos do que a sua parte. É o método D'Hondt, usado para dividir cadeiras em eleições.
@@ -56,6 +57,15 @@ X-Assinatura: t=<segundos desde 1970>,v1=<HMAC-SHA256 de "t.corpo", em hexadecim
 O `codigo` identifica o lead para quem envia. Se o envio for repetido, o mesmo lead não entra duas vezes, e a resposta diz
 `"repetido": true`. Há um exemplo pronto em `scripts/simular.js`.
 
+## Pessoas e dados
+
+- **Cadastro:** a senha inicial é sorteada, aparece uma vez para o gestor e só serve para criar a definitiva.
+- **Saída de alguém:** o gestor pausa a pessoa, gera uma senha nova, que encerra o acesso na hora, e passa os clientes dela
+  para outra.
+- **Prazo de guarda:** 180 dias depois do encerramento, o nome e o telefone são apagados. O lead continua nas contas da
+  equipe, sem identificar ninguém. O prazo muda em `DIAS_DE_GUARDA`.
+- **Pedido do cliente:** um botão apaga os dados de todos os leads daquele telefone.
+
 ## Segurança
 
 | Risco | O que foi feito |
@@ -70,17 +80,16 @@ O `codigo` identifica o lead para quem envia. Se o envio for repetido, o mesmo l
 
 ## Limites conhecidos
 
-- Cliente que volta entra como lead novo. Ele não é reconhecido pelo telefone.
 - Feriados e férias não são considerados. O gestor pausa a pessoa.
 - Os avisos aparecem só na página aberta. Não há envio por e-mail nem WhatsApp.
-- Não há tela para cadastrar consultores nem trocar senha.
-- Os leads não são apagados sozinhos. No uso real, seria preciso definir um prazo (LGPD).
+- O gestor é criado só pelo script. A tela cadastra consultores.
+- O prazo de 180 dias é um ponto de partida. No uso real, quem define é o responsável pelos dados da empresa.
 
 ## Pastas
 
 ```
 sql/       tabelas e a foto da equipe usada na decisão
-src/       regra, fila, webhook e acesso
+src/       regra, fila, equipe, webhook e acesso
 public/    telas do gestor e do consultor
 scripts/   equipe fictícia e envio de leads
 test/      regra da fila e acesso

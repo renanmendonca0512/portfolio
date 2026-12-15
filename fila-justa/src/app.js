@@ -1,6 +1,7 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { historico, meusLeads, painelDoGestor } from './consultas.js';
+import { cadastrar, redefinirSenha, trocarSenha } from './equipe.js';
 import { ErroDeRegra } from './erro.js';
 import { cabecalhos, exigirMesmaOrigem, limite, so, tratarErro } from './protecao.js';
 import { apagarCookie, entrar, gravarCookie, sair, usuarioDaSessao } from './sessao.js';
@@ -47,7 +48,17 @@ export function criarApp(db, fila, { segredo, producao = false, proxies = 0, ten
     if (!req.usuario) throw new ErroDeRegra('Entre para continuar.', 401);
     next();
   });
-  app.get('/api/eu', ({ usuario: { nome, perfil } }, res) => res.json({ nome, perfil }));
+  app.get('/api/eu', ({ usuario: { nome, perfil, provisoria } }, res) => res.json({ nome, perfil, provisoria: Boolean(provisoria) }));
+  app.post('/api/senha', limite({ minutos: 15, maximo: tentativasDeLogin, soFalhas: true }), async (req, res) => {
+    await trocarSenha(db, req.usuario.id, req.body?.atual, req.body?.nova);
+    apagarCookie(res, producao);
+    res.json({ ok: true });
+  });
+  // Com a senha provisória, que o gestor conhece, só dá para criar a definitiva.
+  app.use('/api', (req, res, next) => {
+    if (req.usuario.provisoria) throw new ErroDeRegra('Crie a sua senha para continuar.', 403);
+    next();
+  });
 
   app.get('/api/meus-leads', so('consultor'), (req, res) => res.json(meusLeads(db, req.usuario.id)));
   for (const acao of ['aceitar', 'passar', 'encerrar']) {
@@ -66,10 +77,16 @@ export function criarApp(db, fila, { segredo, producao = false, proxies = 0, ten
     res.json({ ok: true });
   });
   app.put('/api/consultores/:id', so('gestor'), (req, res) => {
-    const { ativo, limite: maximo } = req.body ?? {};
-    fila.ajustar(id(req), { ativo, limite: maximo });
+    fila.ajustar(id(req), req.body ?? {});
     res.json({ ok: true });
   });
+  app.post('/api/consultores', so('gestor'), async (req, res) => {
+    const criado = await cadastrar(db, req.body ?? {});
+    fila.distribuir(); // pode haver lead esperando alguém como esta pessoa
+    res.status(201).json(criado);
+  });
+  app.post('/api/consultores/:id/senha', so('gestor'), async (req, res) => res.json(await redefinirSenha(db, id(req))));
+  app.post('/api/leads/:id/apagar', so('gestor'), (req, res) => res.json({ apagados: fila.apagarCliente(id(req)) }));
 
   app.use(['/api', '/webhook'], () => {
     throw new ErroDeRegra('Endereço não encontrado.', 404);

@@ -162,8 +162,84 @@ test('atribuição do gestor passa por cima da regra e fica no nome dele', () =>
   assert.deepEqual({ ...ver(id) }, { situacao: 'aceito', com: bia, responder_ate: null });
   const { decisoes } = historico(db, id);
   assert.deepEqual(decisoes.map((d) => [d.resposta, d.feita_por]), [['retirado', null], ['aceitou', 'gil']]);
-  assert.throws(() => fila.atribuir(gestor, id, bia), { status: 409 });
+  assert.throws(() => fila.atribuir(gestor, id, bia), { status: 409, message: /já está com esta pessoa/ });
   assert.throws(() => fila.atribuir(gestor, lead(), gestor), { status: 404 });
+});
+
+test('cliente de quem saiu passa para outra pessoa; lead encerrado, não', () => {
+  const gestor = consultor('gil', { perfil: 'gestor' });
+  const ana = consultor('ana');
+  const bia = consultor('bia', { ativo: 0 });
+  const id = lead();
+  fila.aceitar(ana, id);
+  fila.atribuir(gestor, id, bia);
+  assert.equal(ver(id).com, bia);
+  assert.throws(() => fila.encerrar(ana, id), { status: 409 });
+  fila.encerrar(bia, id);
+  assert.throws(() => fila.atribuir(gestor, id, ana), { status: 409 });
+});
+
+test('cliente que volta vai para quem já o atendeu, se puder receber', () => {
+  const ana = consultor('ana', { limite: 2 });
+  const bia = consultor('bia', { limite: 100 });
+  const gestor = consultor('gil', { perfil: 'gestor' });
+  fila.atribuir(gestor, lead({ telefone: '11900000001' }), ana);
+  const deVolta = lead({ telefone: '11900000001' });
+  assert.equal(ver(deVolta).com, ana); // bia está bem mais folgada
+  assert.equal(ultima(deVolta).avaliacao[0].conhece, true);
+  assert.equal(ver(lead({ telefone: '11900000002' })).com, bia);
+  assert.equal(ver(lead({ telefone: '11900000001' })).com, bia); // ana chegou ao limite
+  passarMinutos(5);
+  assert.equal(ver(deVolta).com, bia); // não respondeu: a preferência não prende o lead
+});
+
+test('apagar os dados alcança todos os leads do telefone e mantém as contas', () => {
+  const ana = consultor('ana', { limite: 3 });
+  const dela = { telefone: '11900000001', nome: 'Maria' };
+  const encerrado = lead(dela);
+  fila.aceitar(ana, encerrado);
+  fila.encerrar(ana, encerrado);
+  const aceito = lead(dela);
+  fila.aceitar(ana, aceito);
+  const oferecido = lead(dela);
+  const outro = lead({ telefone: '11900000002' });
+  assert.equal(fila.apagarCliente(aceito), 3);
+  assert.ok(!JSON.stringify([db.todos('select * from leads'), db.todos('select * from decisoes')]).match(/Maria|11900000001/));
+  assert.equal(db.um("select count(*) as n from leads where consultor_id = ? and situacao = 'encerrado'", ana).n, 2);
+  assert.equal(db.um('select count(*) as n from leads where id = ?', oferecido).n, 0);
+  assert.equal(ver(outro).com, ana);
+  assert.throws(() => fila.apagarCliente(aceito), { status: 404 });
+  // O mesmo envio, repetido depois, não traz os dados de volta.
+  assert.deepEqual(fila.receber({ codigo: 'c1', conteudoHash: 'h', ...dela, segmento: 'auto', origem: 'Site' }), { id: encerrado, repetido: true });
+});
+
+test('o prazo de guarda conta do encerramento, e quem está em atendimento fica', () => {
+  const ana = consultor('ana', { dias: [0, 1, 2, 3, 4, 5, 6], limite: 2 });
+  const encerrado = lead();
+  const aceito = lead();
+  for (const id of [encerrado, aceito]) fila.aceitar(ana, id);
+  const semInteressado = lead({ segmento: 'imovel' });
+  relogio += 100 * 86_400_000;
+  fila.encerrar(ana, encerrado);
+  relogio += 100 * 86_400_000;
+  assert.equal(fila.apagarAntigos(180), 1); // só o que ninguém atendeu
+  assert.equal(db.um('select 1 from leads where id = ?', semInteressado), null);
+  relogio += 81 * 86_400_000;
+  assert.equal(fila.apagarAntigos(180), 1);
+  assert.equal(historico(db, encerrado).nome, 'Dados apagados');
+  assert.equal(historico(db, aceito).nome, 'Cliente');
+  assert.equal(fila.apagarAntigos(180), 0);
+});
+
+test('mudar o cadastro vale na hora, e cadastro inválido não entra', () => {
+  const ana = consultor('ana', { segmentos: ['imovel'] });
+  const id = lead();
+  assert.equal(ver(id).situacao, 'aguardando');
+  fila.ajustar(ana, { segmentos: ['auto', 'imovel'] });
+  assert.equal(ver(id).com, ana);
+  const ruins = [{ segmentos: [] }, { segmentos: ['barco'] }, { segmentos: 'auto' }, { segmentos: ['auto', 'auto'] }, { dias: [] }, { dias: [7] },
+    { entra: '18:00', sai: '09:00' }, { entra: '25:00' }, { sai: null }, { nome: ' ' }, { nome: 'x'.repeat(81) }, { ativo: 1 }];
+  for (const ruim of ruins) assert.throws(() => fila.ajustar(ana, ruim), { status: 400 }, JSON.stringify(ruim));
 });
 
 test('baixar o limite não tira lead de ninguém, só para de mandar', () => {

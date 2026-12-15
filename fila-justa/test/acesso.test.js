@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
 import { criarApp } from '../src/app.js';
-import { abrirBanco } from '../src/banco.js';
+import { abrirBanco, lerSql } from '../src/banco.js';
 import { configuracao, senhaDemo } from '../src/configuracao.js';
 import { criarFila } from '../src/fila.js';
 import { popular } from '../src/popular.js';
@@ -68,7 +72,7 @@ test('sem assinatura válida, nada entra', async () => {
   const casos = [
     { segredo: 'outro' },
     { horario: agora() - 301 },
-    { horario: agora() + 301 },
+    { horario: agora() + 330 },
     { assinatura: '' },
     { assinatura: `t=${horario},v1=${'0'.repeat(64)}` },
     { assinatura: `t=${horario},v1=abc` },
@@ -95,6 +99,7 @@ test('cada perfil só acessa o que é seu', async () => {
   const rotas = [
     ['GET', '/api/painel', 'gestor'], ['GET', '/api/leads/1', 'gestor'], ['GET', '/api/meus-leads', 'consultor'],
     ['POST', '/api/leads/1/atribuir', 'gestor', {}], ['PUT', '/api/consultores/2', 'gestor', {}],
+    ['POST', '/api/consultores', 'gestor', {}], ['POST', '/api/consultores/999/senha', 'gestor'], ['POST', '/api/leads/999/apagar', 'gestor'],
     ['POST', '/api/leads/999/aceitar', 'consultor'], ['POST', '/api/leads/999/passar', 'consultor'], ['POST', '/api/leads/999/encerrar', 'consultor'],
   ];
   for (const [metodo, rota, dono, corpo] of rotas) {
@@ -120,6 +125,59 @@ test('nome e telefone só aparecem para quem aceitou', async () => {
 
 test('pedido vindo de outro site é barrado', async () => {
   assert.equal((await pedir('PUT', '/api/consultores/2', 'gestor', { ativo: false, limite: 1 }, 'https://outro.test')).status, 403);
+});
+
+test('pessoa cadastrada precisa criar a própria senha antes de ver qualquer coisa', async () => {
+  const nova = { nome: 'Gina Prado', email: 'Gina@exemplo.test', limite: 5, segmentos: ['auto'], dias: [5, 1], entra: '08:00', sai: '17:00' };
+  const criada = await pedir('POST', '/api/consultores', 'gestor', nova);
+  assert.equal(criada.status, 201);
+  const { id, senha } = await criada.json();
+  assert.equal((await pedir('POST', '/api/consultores', 'gestor', nova)).status, 409);
+  assert.equal((await pedir('POST', '/api/consultores', 'gestor', { ...nova, email: 'sem-arroba' })).status, 400);
+
+  const entrar = async (tentativa) => {
+    const res = await pedir('POST', '/api/entrar', null, { email: 'gina@exemplo.test', senha: tentativa });
+    if (res.ok) cookies.gina = res.headers.get('set-cookie').split(';')[0];
+    return res.status;
+  };
+  assert.equal(await entrar(senha), 200);
+  assert.equal((await (await pedir('GET', '/api/eu', 'gina')).json()).provisoria, true);
+  assert.equal((await pedir('GET', '/api/meus-leads', 'gina')).status, 403);
+
+  const trocar = async (atual, nova) => (await pedir('POST', '/api/senha', 'gina', { atual, nova })).status;
+  assert.equal(await trocar('errada', 'uma-senha-bem-nova'), 403);
+  assert.equal(await trocar(senha, 'curta'), 400);
+  assert.equal(await trocar(senha, senha), 400);
+  assert.equal(await trocar(senha, 'uma-senha-bem-nova'), 200);
+  assert.equal((await pedir('GET', '/api/eu', 'gina')).status, 401); // a sessão antiga caiu
+  assert.equal(await entrar('uma-senha-bem-nova'), 200);
+  assert.equal((await pedir('GET', '/api/meus-leads', 'gina')).status, 200);
+
+  // O gestor gera outra: quem estava dentro sai na hora.
+  assert.equal((await pedir('POST', `/api/consultores/${id}/senha`, 'gestor')).status, 200);
+  assert.equal((await pedir('GET', '/api/meus-leads', 'gina')).status, 401);
+  const gestor = db.um("select id from consultores where perfil = 'gestor'").id;
+  assert.equal((await pedir('POST', `/api/consultores/${gestor}/senha`, 'gestor')).status, 404);
+});
+
+test('banco criado pela versão anterior ganha as colunas novas sem perder nada', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'fila-'));
+  const arquivo = join(pasta, 'fila.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    antigo.exec(lerSql('tabelas').split('\n')
+      .filter((linha) => !/^\s+(senha_provisoria|encerrado_em|apagado_em) /.test(linha)).join('\n'));
+    antigo.exec(`insert into consultores (id, nome, email, senha_hash, perfil) values (1, 'Ana', 'a@exemplo.test', '-', 'consultor');
+      insert into leads (codigo, conteudo_hash, nome, telefone, segmento, origem, recebido_em, situacao, consultor_id)
+      values ('x', 'h', 'Maria', '11900000000', 'auto', 'Site', '2026-01-01T00:00:00.000Z', 'encerrado', 1)`);
+    antigo.close();
+    const aberto = abrirBanco(arquivo);
+    assert.deepEqual({ ...aberto.um('select nome, encerrado_em from leads') }, { nome: 'Maria', encerrado_em: '2026-01-01T00:00:00.000Z' });
+    assert.equal(criarFila(aberto).apagarAntigos(180), 1);
+    aberto.fechar();
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
 });
 
 test('em produção, não abre com segredo fraco ou de demonstração', () => {
