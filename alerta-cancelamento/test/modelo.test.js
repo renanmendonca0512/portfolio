@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alcance, auc, calibracao } from '../src/avaliacao.js';
+import { alcance, auc, calibracao, margemDaVantagem } from '../src/avaliacao.js';
 import { GABARITO, gerarCarteira, separar } from '../src/carteira.js';
 import { estudar } from '../src/estudo.js';
 import { explicar, prever, treinar } from '../src/regressao.js';
@@ -87,6 +87,30 @@ test('AUC é igual à comparação de todos os pares', () => {
 test('o alcance não depende da ordem em que as cotas empatadas vieram', () => {
   assert.deepEqual(alcance([2, 1, 1], [1, 1, 0]), [0, 1, 1.5, 2]);
   assert.deepEqual(alcance([2, 1, 1], [1, 0, 1]), [0, 1, 1.5, 2]);
+});
+
+test('margem da vantagem: nota igual dá zero, e ordem perfeita vence sempre', () => {
+  const alvos = [...repetir(20, 1), ...repetir(80, 0)];
+  const certa = alvos.map((a) => a);
+  const inversa = alvos.map((a) => 1 - a);
+  const iguais = margemDaVantagem(certa, certa, alvos, [10, 100]);
+  assert.deepEqual(iguais, [{ de: 0, ate: 0, vence: 0 }, { de: 0, ate: 0, vence: 0 }]);
+  const [dez, todos] = margemDaVantagem(certa, inversa, alvos, [10, 100]);
+  assert.ok(dez.de >= 8 && dez.ate === 10 && dez.vence === 1, JSON.stringify(dez));
+  assert.deepEqual(todos, { de: 0, ate: 0, vence: 0 }); // contatando todas, a ordem não importa
+});
+
+// Se a margem de 95% é honesta, ela quase sempre contém a vantagem média de verdade, que aqui
+// dá para estimar: a carteira é inventada, então é só gerar outras 24.
+test('a margem da vantagem cobre a vantagem média de outras carteiras', () => {
+  const casos = Array.from({ length: 24 }, (_, i) => {
+    const r = estudar(gerarCarteira(500 + i));
+    return { ganho: r.alcance.modelo[300] - r.alcance.regra[300], ...r.vantagem[5] };
+  });
+  const media = casos.reduce((s, c) => s + c.ganho, 0) / casos.length;
+  const dentro = casos.filter((c) => c.de <= media && media <= c.ate).length;
+  assert.ok(media > 0, `média de ${media}`);
+  assert.ok(dentro >= 20, `${dentro} de 24 margens contêm a média de ${media}`);
 });
 
 test('calibração divide em faixas e não perde ninguém', () => {

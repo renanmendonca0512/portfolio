@@ -1,5 +1,5 @@
 import { GABARITO } from '../src/carteira.js';
-import { estudar } from '../src/estudo.js';
+import { PASSO, estudar } from '../src/estudo.js';
 import { explicar } from '../src/regressao.js';
 import { VARIAVEIS, emLinha } from '../src/variaveis.js';
 import { comSinal, data, decimal, el, inteiro, porcento } from './elementos.js';
@@ -9,6 +9,8 @@ const NA_TELA = 12;
 const $ = (id) => document.querySelector(`#${id}`);
 const estudo = estudar();
 const { modelo, alcance, cancelamentos, lista } = estudo;
+
+const comInteiro = (n) => (n > 0 ? `+${inteiro(n)}` : n < 0 ? `−${inteiro(-n)}` : '0');
 
 const grafico = graficoDeAlcance(alcance, cancelamentos);
 $('alcance').append(grafico.no);
@@ -25,6 +27,12 @@ function mostrarContatos() {
   $('numeros').replaceChildren(...opcoes.map(([nome, valor, classe]) => el('div', {},
     el('dt', {}, el('i', { className: `chave ${classe}` }), nome),
     el('dd', {}, inteiro(valor), el('small', {}, `de ${cancelamentos} cancelamentos`)))));
+  // A conta mostra quantos a mais; a margem mostra se isso pode ser só sorte.
+  const { de, ate, vence } = estudo.vantagem[n / PASSO - 1];
+  const ganho = Math.round(alcance.modelo[n] - alcance.regra[n]);
+  const certeza = de > 0 ? 'A vantagem se mantém nessa margem, mas o tamanho dela é incerto.' : 'A margem passa pelo zero: aqui, não dá para dizer que o modelo é melhor que a regra.';
+  $('vantagem').textContent = n === lista.length ? 'Falando com todas as cotas, a ordem não faz diferença.'
+    : `Diferença para a regra do atraso: ${comInteiro(ganho)}. Margem de 95%: de ${comInteiro(Math.round(de))} a ${comInteiro(Math.round(ate))}. O modelo alcançou mais em ${porcento(vence)} dos 1.000 sorteios. ${certeza}`;
   grafico.marcar(n);
 }
 $('contatos').oninput = mostrarContatos;
