@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lerArquivo, paraCsv } from '../src/arquivo.js';
 import { conferirCpf, conferirData, conferirTelefone, conferirTexto } from '../src/campos.js';
-import { REGRAS, aplicar, conferir, descobrirTipos, relatorio, temCorrecao } from '../src/conferir.js';
+import { REGRAS, aplicar, aplicarNoCabecalho, conferir, descobrirTipos, relatorio, temCorrecao } from '../src/conferir.js';
 import { HOJE_DO_EXEMPLO as HOJE, gerarExemplo } from '../src/exemplo.js';
 
 const bytes = (texto) => new TextEncoder().encode(texto);
@@ -104,6 +104,36 @@ test('texto: espaços saem, quebra de linha fica e fórmula é desarmada', () =>
   assert.equal(conferirTexto('=HYPERLINK("http://x")').depois, '\'=HYPERLINK("http://x")');
   assert.equal(conferirTexto('@SOMA(A1)').regra, 'formula');
   for (const normal of ['-5', '+3,5', '- item', 'a=b', '-']) assert.notEqual(conferirTexto(normal).regra, 'formula', normal);
+});
+
+test('fórmula disfarçada com + ou - é desarmada, e número ou texto comum passa', () => {
+  const formulas = ['+1+HYPERLINK("http://x";"a")', "-2+3+cmd|' /C calc'!A0", '+1+A1', '-1*$B$2', ' =1+1', '\t=1+1', '- SOMA(A1)', '+5+Plan2!A1'];
+  for (const texto of formulas) {
+    assert.equal(conferirTexto(texto).regra, 'formula', texto);
+    assert.equal(conferirTexto(texto).depois, `'${texto.trim()}`, texto);
+  }
+  for (const normal of ['+55 11 91234-5678', '-10% de desconto', '- ligar às 10h', '-1.234,56', '+1 cota', '- muito bom!']) {
+    assert.notEqual(conferirTexto(normal).regra, 'formula', normal);
+  }
+});
+
+test('fórmula é achada no título, em coluna de CPF e em linha torta', () => {
+  const { tabela, achados } = tudo('Nome;CPF;=1+1\nAna;111.444.777-35;a\nBia;@SOMA(A1);b\nCaio;+1+A1\n');
+  assert.deepEqual(achados.filter((a) => a.regra === 'formula').map((a) => [a.linha, a.coluna]), [[-1, 2], [1, 1], [2, 1]]);
+  const aceitos = aceitar(achados);
+  const saida = paraCsv(aplicarNoCabecalho(tabela.cabecalho, achados, aceitos), aplicar(tabela.linhas, achados, aceitos));
+  assert.equal(saida, "\ufeffNome;CPF;'=1+1\r\nAna;111.444.777-35;a\r\nBia;'@SOMA(A1);b\r\nCaio;'+1+A1\r\n");
+  assert.equal(tabela.cabecalho[2], '=1+1');
+});
+
+test('leitura do CSV: aspas, campo vazio no fim e quebras de linha', () => {
+  const linhas = (texto) => abrir(`a;b;c\n${texto}`).linhas;
+  assert.deepEqual(linhas('1;;3'), [['1', '', '3']]);
+  assert.deepEqual(linhas('1;2;'), [['1', '2', '']]);
+  assert.deepEqual(linhas('1;2;\r\n4;5;6\r\n'), [['1', '2', ''], ['4', '5', '6']]);
+  assert.deepEqual(linhas('"x;y";"a""b";"l1\nl2"\r7;8;9'), [['x;y', 'a"b', 'l1\nl2'], ['7', '8', '9']]);
+  assert.deepEqual(linhas('5" de cano;"";z'), [['5" de cano', '', 'z']]);
+  assert.deepEqual(linhas('1;2;3\n\n4;5;6'), [['1', '2', '3'], [''], ['4', '5', '6']]);
 });
 
 test('descobre o tipo pelo conteúdo, e o título sozinho não engana', () => {

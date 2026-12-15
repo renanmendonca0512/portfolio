@@ -23,7 +23,7 @@ Abra http://localhost:4380 e clique em "Usar o exemplo". `npm test` roda os test
 | Telefone fora do padrão, com +55 ou sem o 9 | Telefone sem DDD, com DDD que não existe ou incompleto |
 | Data em outro formato, ou guardada como número pelo Excel | Data que não existe, como 31 de abril |
 | Dia e mês trocados, como 03/25/2026 | Linha com colunas a mais ou a menos |
-| Texto que o Excel executaria como fórmula | |
+| Texto que o Excel executaria como fórmula, mesmo disfarçado com `+` ou `-` | |
 | Linha repetida | |
 
 ## Como sei que está certo
@@ -41,6 +41,11 @@ apareceu. Aceitando tudo, o arquivo corrigido tem de ficar igual ao limpo.
   quantas outras podem ter o mesmo problema.
 - **Nada é convertido na leitura.** Os valores ficam como texto do começo ao fim. Uma célula sem problema sai igual à que entrou.
 - **Linha torta não é conferida por coluna.** Com os dados uma casa para o lado, tudo pareceria errado. Sai um aviso só.
+
+- **Fórmula é procurada em toda parte**, inclusive no título, numa coluna de CPF e em linha torta. Números como `-5` e
+  telefones como `+55 11...` não são confundidos com fórmula.
+- **A conferência roda fora da tela**, num *Web Worker*. Um arquivo grande pode levar vários segundos, mas a página continua
+  respondendo.
 
 ## Limites conhecidos
 

@@ -1,4 +1,4 @@
-import { conferirCpf, conferirData, conferirTelefone, conferirTexto, cpfValido } from './campos.js';
+import { conferirCpf, conferirData, conferirFormula, conferirTelefone, conferirTexto, cpfValido, ehFormula } from './campos.js';
 
 // `corrige: false` é o que nenhum programa pode adivinhar: aparece na lista e não é alterado.
 // `aceita` diz se a regra já vem marcada. As que removem algo ou arriscam um palpite, não vêm.
@@ -42,16 +42,25 @@ export function conferir({ cabecalho, linhas }, tipos, hoje) {
   const formaUnica = [];
   let ambiguas = 0;
 
+  // Fórmula é procurada em toda parte: no título, em coluna de qualquer tipo e em linha torta.
+  const acharFormulas = (campos, linha) => campos.forEach((antes, coluna) => {
+    if (!ehFormula(antes)) return;
+    const { valor, ...achado } = conferirFormula(antes);
+    anotar({ linha, coluna, antes, ...achado });
+  });
+  acharFormulas(cabecalho, CABECALHO);
+
   linhas.forEach((campos, linha) => {
     const vazia = campos.every((campo) => campo.trim() === '');
     if (vazia) return;
     if (campos.length !== cabecalho.length) {
       anotar({ regra: 'campos', linha, coluna: null, antes: campos.join(' | '), motivo: `Tem ${campos.length} colunas, e o cabeçalho tem ${cabecalho.length}.` });
+      acharFormulas(campos, linha);
       return; // com os dados fora do lugar, conferir cada coluna só daria alarme falso
     }
     const valores = campos.map((antes, coluna) => {
       if (antes.trim() === '') return '';
-      const { valor, ambigua, ...achado } = CONFERENCIAS[tipos[coluna]](antes, hoje);
+      const { valor, ambigua, ...achado } = ehFormula(antes) ? conferirFormula(antes) : CONFERENCIAS[tipos[coluna]](antes, hoje);
       if (ambigua) ambiguas++;
       if (achado.regra) anotar({ linha, coluna, antes, ...achado });
       return (valor ?? antes.trim()).toLowerCase();
@@ -85,6 +94,8 @@ function acharRepetidas(formaUnica, colunaCpf, cabecalho, anotar) {
 }
 
 // O número que a pessoa vê no Excel: começa em 1 e conta o cabeçalho.
+// Por isso o cabeçalho, aqui, é a linha -1.
+const CABECALHO = -1;
 export const naPlanilha = (linha) => linha + 2;
 
 const corrige = Object.fromEntries(REGRAS.map((r) => [r.id, r.corrige]));
@@ -98,9 +109,15 @@ export function aplicar(linhas, achados, aceitos) {
   const novas = linhas.map((campos) => [...campos]);
   const removidas = linhasRemovidas(achados, aceitos);
   for (const achado of achados) {
-    if (aceitos.has(achado.id) && achado.depois !== undefined) novas[achado.linha][achado.coluna] = achado.depois;
+    if (achado.linha !== CABECALHO && aceitos.has(achado.id) && achado.depois !== undefined) novas[achado.linha][achado.coluna] = achado.depois;
   }
   return novas.filter((_, i) => !removidas.has(i));
+}
+
+export function aplicarNoCabecalho(cabecalho, achados, aceitos) {
+  const novo = [...cabecalho];
+  for (const a of achados) if (a.linha === CABECALHO && aceitos.has(a.id)) novo[a.coluna] = a.depois;
+  return novo;
 }
 
 export function relatorio(cabecalho, achados, aceitos) {
@@ -114,7 +131,7 @@ export function relatorio(cabecalho, achados, aceitos) {
   // O relatório repete o que havia no arquivo, então também precisa se proteger de fórmula.
   const seguro = (texto) => (/^[=+\-@\t\r]/.test(texto) ? `'${texto}` : texto);
   const linhas = [...achados].sort((a, b) => a.linha - b.linha || (a.coluna ?? -1) - (b.coluna ?? -1)).map((a) => [
-    String(naPlanilha(a.linha)), a.coluna === null ? '' : cabecalho[a.coluna], nomes[a.regra], a.antes, a.depois ?? '', a.motivo, situacao(a),
+    String(naPlanilha(a.linha)), a.coluna === null ? '' : cabecalho[a.coluna] ?? `Coluna ${a.coluna + 1}`, nomes[a.regra], a.antes, a.depois ?? '', a.motivo, situacao(a),
   ].map(seguro));
   return { cabecalho: ['Linha no original', 'Coluna', 'Problema', 'Estava', 'Correção', 'Motivo', 'Situação'], linhas };
 }

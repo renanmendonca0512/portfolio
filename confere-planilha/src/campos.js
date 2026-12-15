@@ -6,13 +6,24 @@
 
 const limpar = (texto) => texto.replace(/\s+/g, ' ').trim();
 
+// Começar com = ou @ basta. Com + ou -, pode ser só um número (-5), um telefone (+55 11...) ou
+// um item de lista (- ligar). Nesses, só é fórmula se chamar função ou apontar para célula.
+export function ehFormula(texto) {
+  if (!/^\s*[=@+-]/.test(texto)) return false; // quase toda célula para aqui
+  const limpo = texto.trim();
+  if (/^[=@]|^[+-][^\d\s.,]/.test(limpo)) return true;
+  return /^[+-]/.test(limpo) && /[\p{L}\d]\(|!\s*\$?[A-Z]{1,3}\$?\d|[+\-*/^&]\s*\$?[A-Z]{1,3}\$?\d/iu.test(limpo);
+}
+
+export const conferirFormula = (texto) => ({
+  regra: 'formula', depois: `'${texto.trim()}`, motivo: 'O Excel executaria este texto como fórmula ao abrir o arquivo.', valor: limpar(texto),
+});
+
 export function conferirTexto(texto) {
+  if (ehFormula(texto)) return conferirFormula(texto);
   const limpo = limpar(texto);
   // Espaço dentro do texto pode ser quebra de linha de propósito. Só as pontas e os repetidos saem.
   const depois = texto.replace(/[ \t ]+/g, ' ').trim();
-  if (/^[=@]|^[+-][^\d\s.,]/.test(depois)) {
-    return { regra: 'formula', depois: `'${depois}`, motivo: 'O Excel executaria este texto como fórmula ao abrir o arquivo.', valor: limpo };
-  }
   return depois === texto ? { valor: limpo } : { regra: 'espacos', depois, motivo: 'Espaço sobrando.', valor: limpo };
 }
 
@@ -78,7 +89,8 @@ export function conferirTelefone(texto) {
 // ——— data
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const diasNoMes = (ano, mes) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+const bissexto = (ano) => (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
+const diasNoMes = (ano, mes) => (mes === 2 ? (bissexto(ano) ? 29 : 28) : [4, 6, 9, 11].includes(mes) ? 30 : 31);
 const existe = (ano, mes, dia) => mes >= 1 && mes <= 12 && dia >= 1 && dia <= diasNoMes(ano, mes);
 const dois = (n) => String(n).padStart(2, '0');
 const iso = (ano, mes, dia) => `${ano}-${dois(mes)}-${dois(dia)}`;

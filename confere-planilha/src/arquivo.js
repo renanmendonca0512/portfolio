@@ -27,31 +27,38 @@ function descobrirSeparador(texto) {
   return [';', ',', '\t'].reduce((a, b) => (contar(b) > contar(a) ? b : a));
 }
 
+// Copia trechos inteiros em vez de somar letra por letra: em arquivo grande, a diferença é de segundos.
 function separarCampos(texto, separador) {
   const registros = [];
-  let campos = [], campo = '', aspas = false;
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto[i];
-    if (aspas) {
-      if (c !== '"') campo += c;
-      else if (texto[i + 1] === '"') campo += texto[i++];
-      else aspas = false;
-    } else if (c === '"' && campo === '') {
-      aspas = true;
-    } else if (c === separador) {
-      campos.push(campo);
-      campo = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && texto[i + 1] === '\n') i++;
-      registros.push([...campos, campo]);
-      campos = [];
-      campo = '';
-    } else {
-      campo += c;
+  const fim = separador === '\t' ? /[\t\r\n]/g : separador === ',' ? /[,\r\n]/g : /[;\r\n]/g;
+  let campos = [], i = 0;
+  while (i < texto.length) {
+    let campo = '';
+    if (texto[i] === '"') {
+      i++;
+      for (;;) {
+        const aspas = texto.indexOf('"', i);
+        if (aspas === -1) throw new Error('Há aspas abertas e não fechadas no arquivo.');
+        campo += texto.slice(i, aspas);
+        i = aspas + 1;
+        if (texto[i] !== '"') break;
+        campo += '"';
+        i++;
+      }
     }
+    fim.lastIndex = i;
+    const corte = fim.exec(texto)?.index ?? texto.length;
+    campo += texto.slice(i, corte);
+    campos.push(campo);
+    i = corte + 1;
+    if (texto[corte] === separador) {
+      // Separador no fim do arquivo: ainda há um último campo, vazio.
+      if (i < texto.length) continue;
+      campos.push('');
+    } else if (texto[corte] === '\r' && texto[i] === '\n') i++;
+    registros.push(campos);
+    campos = [];
   }
-  if (aspas) throw new Error('Há aspas abertas e não fechadas no arquivo.');
-  if (campo !== '' || campos.length) registros.push([...campos, campo]);
   return registros;
 }
 

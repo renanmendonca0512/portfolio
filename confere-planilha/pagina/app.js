@@ -1,5 +1,4 @@
-import { lerArquivo, paraCsv } from '../src/arquivo.js';
-import { REGRAS, TIPOS, aplicar, conferir, descobrirTipos, linhasRemovidas, naPlanilha, relatorio, temCorrecao } from '../src/conferir.js';
+import { REGRAS, TIPOS, linhasRemovidas, naPlanilha, temCorrecao } from '../src/conferir.js';
 import { HOJE_DO_EXEMPLO, gerarExemplo } from '../src/exemplo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,32 +12,71 @@ const POR_VEZ = 100;
 const contar = (n, um, varios) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 const padrao = Object.fromEntries(REGRAS.map((r) => [r.id, r.corrige && r.aceita]));
 
-let estado = null; // { nome, tabela, tipos, hoje, achados, ambiguas, aceitos }
+let estado = null; // { nome, tabela: { cabecalho, separador, codificacao, total }, tipos, hoje, achados, ambiguas, aceitos }
+
+// ——— trabalhador: só a última conferência pedida interessa
+
+const trabalhador = new Worker(new URL('./trabalhador.js', import.meta.url), { type: 'module' });
+const esperando = new Map();
+let pedidos = 0, ultimaConferencia = 0;
+
+const falhar = (mensagem) => {
+  for (const { recusar } of esperando.values()) recusar(new Error(mensagem));
+  esperando.clear();
+};
+trabalhador.addEventListener('error', () => falhar('A conferência parou. Recarregue a página e tente de novo.'));
+trabalhador.addEventListener('message', ({ data: { id, resposta, erro } }) => {
+  const { aceitar, recusar } = esperando.get(id);
+  esperando.delete(id);
+  if (erro) recusar(new Error(erro));
+  else aceitar(resposta);
+});
+const pedir = (acao, dados) => new Promise((aceitar, recusar) => {
+  esperando.set(++pedidos, { aceitar, recusar });
+  trabalhador.postMessage({ id: pedidos, acao, dados });
+});
+
+async function conferirCom(acao, dados, aoTerminar) {
+  const vez = ++ultimaConferencia;
+  $('erro').hidden = true;
+  $('trabalhando').hidden = false;
+  $('resultado').inert = true;
+  try {
+    const resposta = await pedir(acao, dados);
+    if (vez === ultimaConferencia) aoTerminar(resposta);
+  } catch (erro) {
+    if (vez === ultimaConferencia) mostrarErro(erro.message);
+  } finally {
+    if (vez === ultimaConferencia) {
+      $('trabalhando').hidden = true;
+      $('resultado').inert = false;
+    }
+  }
+}
+
+function mostrarErro(mensagem) {
+  estado = null;
+  $('resultado').hidden = true;
+  $('erro').textContent = mensagem;
+  $('erro').hidden = false;
+}
 
 // ——— abrir
 
 function abrir(nome, bytes, hoje) {
-  $('erro').hidden = true;
-  try {
-    const tabela = lerArquivo(bytes);
-    estado = { nome, tabela, hoje, tipos: descobrirTipos(tabela, hoje) };
+  return conferirCom('abrir', { bytes, hoje }, (resposta) => {
+    estado = { nome, hoje, ...resposta };
     $('hoje').value = hoje;
     desenharColunas();
-    refazer();
+    comecar();
     $('resultado').hidden = false;
-  } catch (erro) {
-    estado = null;
-    $('resultado').hidden = true;
-    $('erro').textContent = `${nome}: ${erro.message}`;
-    $('erro').hidden = false;
-  }
+  });
 }
 
 async function abrirArquivo(arquivo) {
   if (!arquivo) return;
   if (arquivo.size > TAMANHO_MAXIMO) {
-    $('erro').textContent = `${arquivo.name}: o limite é de 20 MB.`;
-    $('erro').hidden = false;
+    mostrarErro(`${arquivo.name}: o limite é de 20 MB.`);
     return;
   }
   // Data local, e não UTC: às 22h no Brasil, em UTC já é amanhã.
@@ -48,8 +86,14 @@ async function abrirArquivo(arquivo) {
 }
 
 function refazer() {
-  const { tabela, tipos, hoje } = estado;
-  Object.assign(estado, conferir(tabela, tipos, hoje));
+  const { tipos, hoje } = estado;
+  return conferirCom('conferir', { tipos, hoje }, (resposta) => {
+    Object.assign(estado, resposta);
+    comecar();
+  });
+}
+
+function comecar() {
   estado.aceitos = new Set(estado.achados.filter((a) => padrao[a.regra]).map((a) => a.id));
   desenhar();
 }
@@ -60,7 +104,7 @@ function desenhar() {
   const { nome, tabela, achados, ambiguas } = estado;
   $('nome').textContent = nome;
   const separador = { ';': 'ponto e vírgula', ',': 'vírgula', '\t': 'tabulação' }[tabela.separador];
-  $('medidas').textContent = `${contar(tabela.linhas.length, 'linha', 'linhas')}, ${contar(tabela.cabecalho.length, 'coluna', 'colunas')}, separado por ${separador}, ${tabela.codificacao}.`;
+  $('medidas').textContent = `${contar(tabela.total, 'linha', 'linhas')}, ${contar(tabela.cabecalho.length, 'coluna', 'colunas')}, separado por ${separador}, ${tabela.codificacao}.`;
 
   const blocos = REGRAS.map((regra) => ({ regra, itens: achados.filter((a) => a.regra === regra.id) })).filter((b) => b.itens.length);
   const prontas = blocos.filter((b) => b.regra.corrige), pendentes = blocos.filter((b) => !b.regra.corrige);
@@ -133,7 +177,7 @@ function tabelaDeItens(regra, itens, aoMudar) {
     tr.append(...[
       caixa && el('td', {}, caixa),
       el('td', { textContent: naPlanilha(item.linha) }),
-      el('td', { textContent: item.coluna === null ? 'todas' : tabela.cabecalho[item.coluna] }),
+      el('td', { textContent: item.coluna === null ? 'todas' : tabela.cabecalho[item.coluna] ?? `Coluna ${item.coluna + 1}` }),
       el('td', { className: 'valor' }, ...comEspacos(item.antes)),
       troca && el('td', { className: 'valor depois', textContent: item.depois }),
       el('td', { className: 'motivo', textContent: item.motivo }),
@@ -174,14 +218,18 @@ function baixar(sufixo, texto) {
   el('a', { href: endereco, download: `${estado.nome.replace(/\.[^.]*$/, '')}-${sufixo}.csv` }).click();
   setTimeout(() => URL.revokeObjectURL(endereco), 1_000);
 }
-$('baixar').addEventListener('click', () => {
-  const { tabela, achados, aceitos } = estado;
-  baixar('corrigido', paraCsv(tabela.cabecalho, aplicar(tabela.linhas, achados, aceitos), tabela.separador));
-});
-$('relatorio').addEventListener('click', () => {
-  const { cabecalho, linhas } = relatorio(estado.tabela.cabecalho, estado.achados, estado.aceitos);
-  baixar('relatorio', paraCsv(cabecalho, linhas));
-});
+for (const [botao, acao] of [['baixar', 'corrigido'], ['relatorio', 'relatorio']]) {
+  $(botao).addEventListener('click', async () => {
+    $(botao).disabled = true;
+    try {
+      baixar(acao, await pedir(acao, { aceitos: estado.aceitos }));
+    } catch (erro) {
+      mostrarErro(erro.message);
+    } finally {
+      $(botao).disabled = false;
+    }
+  });
+}
 
 $('arquivo').addEventListener('change', async (e) => {
   await abrirArquivo(e.target.files[0]);
