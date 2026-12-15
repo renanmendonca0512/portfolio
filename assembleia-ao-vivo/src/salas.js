@@ -1,12 +1,14 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import {
-  ErroDeRegra, abrirLances, darLance, emAndamento, encerrar, identificar, lerSituacao, simularLances, visaoDe,
+  ErroDeRegra, abrirLances, darLance, emAndamento, encerrar, fecharLances, identificar, lerSituacao, simularLances, visaoDe,
 } from './assembleia.js';
 import { contarErros, enderecoDe, mesmaOrigem } from './entrada.js';
+import { buscarNumero } from './fonte.js';
 
 const PRAZO_PARA_ENTRAR = 15_000;
 const PULSO = 30_000;
 const JUNTAR = 100;
+const TENTAR_DE_NOVO = 3_000;
 const JANELA = 10_000;
 const MENSAGENS_POR_JANELA = 20;
 
@@ -15,7 +17,7 @@ const CREDENCIAL_RECUSADA = 4001;
 const EXCESSO = 4002;
 const DEMOROU = 4003;
 
-export async function abrirSalas(servidor, banco, { proxies = 0, maximoDeConexoes = 2_000, prazoParaEntrar = PRAZO_PARA_ENTRAR } = {}) {
+export async function abrirSalas(servidor, banco, { proxies = 0, maximoDeConexoes = 2_000, prazoParaEntrar = PRAZO_PARA_ENTRAR, buscar = buscarNumero } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1_024 });
   const erros = contarErros();
   // As três têm como chave o id da assembleia.
@@ -120,7 +122,7 @@ export async function abrirSalas(servidor, banco, { proxies = 0, maximoDeConexoe
   async function transmitir(id) {
     const situacao = await lerSituacao(banco, id);
     if (!situacao || fechando) return;
-    marcarEncerramento(id, situacao);
+    marcarProximaFase(id, situacao);
     const cotas = presentes(id);
     for (const conexao of salas.get(id) ?? []) {
       enviar(conexao, {
@@ -134,18 +136,20 @@ export async function abrirSalas(servidor, banco, { proxies = 0, maximoDeConexoe
   }
 
   // Quem decide a hora é o banco. O temporizador só lembra o servidor de perguntar.
-  function marcarEncerramento(id, { fase, resta_ms: resta }) {
+  function marcarProximaFase(id, { fase, rodada, resta_ms: resta }) {
     clearTimeout(relogios.get(id));
     relogios.delete(id);
-    if (fase !== 'lances') return;
+    if (fase !== 'lances' && fase !== 'apurando') return;
     relogios.set(id, setTimeout(async () => {
       try {
-        // Devolve falso se outro servidor já apurou ou se ainda falta um instante.
-        if (!(await encerrar(banco, id))) atualizar(id);
+        // Devolve falso se outro servidor já mudou a fase ou se ainda falta um instante.
+        const mudou = fase === 'lances' ? await fecharLances(banco, id) : await encerrar(banco, id, await buscar(rodada));
+        if (!mudou) atualizar(id);
       } catch (erro) {
         if (fechando) return;
-        console.error('Falha ao encerrar:', erro.message);
-        atualizar(id, 1_000);
+        // Sem internet, a assembleia espera. A rodada já está marcada, então a demora não muda o resultado.
+        console.error(fase === 'lances' ? 'Falha ao fechar os lances:' : 'Falha ao buscar o número público:', erro.message);
+        atualizar(id, TENTAR_DE_NOVO);
       }
     }, Math.max(resta, 0) + 20));
   }

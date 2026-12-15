@@ -1,6 +1,10 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { apurar, sha256 } from '../public/sorteio.js';
+import { apurar, horaDaRodada, rodadaAPartirDe, sha256 } from '../public/sorteio.js';
 import { avisar } from './banco.js';
+
+// Tempo entre o fim dos lances e o número público. Dá para os lances chegarem a todos os
+// navegadores antes de o resultado existir.
+const FOLGA = 10;
 
 export class ErroDeRegra extends Error {}
 
@@ -13,7 +17,6 @@ export async function criarAssembleia(banco, { nome, cotas }) {
   if (!Number.isInteger(cotas) || cotas < 2 || cotas > 200) throw new ErroDeRegra('O grupo precisa ter de 2 a 200 cotas.');
 
   const chave = randomBytes(24).toString('base64url');
-  const semente = randomBytes(32).toString('hex');
   const codigos = Array.from({ length: cotas }, (_, i) => ({ numero: i + 1, codigo: gerarCodigo() }));
   const comHash = await Promise.all(codigos.map(async (c) => ({ numero: c.numero, hash: await sha256(c.codigo) })));
 
@@ -21,8 +24,8 @@ export async function criarAssembleia(banco, { nome, cotas }) {
     // É uma demonstração aberta: o que tem mais de uma semana sai para não acumular.
     await consultar("delete from assembleias where criada_em < now() - interval '7 days'");
     const [{ id }] = await consultar(
-      'insert into assembleias (nome, chave_hash, semente, compromisso) values ($1, $2, $3, $4) returning id',
-      [nome.trim(), await sha256(chave), semente, await sha256(semente)],
+      'insert into assembleias (nome, chave_hash) values ($1, $2) returning id',
+      [nome.trim(), await sha256(chave)],
     );
     await consultar(
       `insert into cotas (assembleia_id, numero, codigo_hash)
@@ -47,19 +50,20 @@ export async function identificar(banco, credencial) {
 export async function abrirLances(banco, id, segundos) {
   if (!Number.isInteger(segundos) || segundos < 10 || segundos > 600) throw new ErroDeRegra('O tempo vai de 10 a 600 segundos.');
   return banco.transacao(async (consultar) => {
+    const [{ agora }] = await consultar('select extract(epoch from clock_timestamp())::float8 as agora');
+    const fim = agora + segundos;
     const [aberta] = await consultar(
-      `update assembleias set fase = 'lances', encerra_em = clock_timestamp() + make_interval(secs => $2)
-        where id = $1 and fase = 'espera' returning encerra_em`,
-      [id, segundos],
+      `update assembleias set fase = 'lances', encerra_em = to_timestamp($2), rodada = $3
+        where id = $1 and fase = 'espera' returning id`,
+      [id, fim, rodadaAPartirDe(fim + FOLGA)],
     );
     if (!aberta) throw new ErroDeRegra('Os lances já foram abertos.');
     await avisar(consultar, id);
-    return aberta.encerra_em;
   });
 }
 
-// Lances em cotas diferentes andam juntos ("for share"), mas nenhum passa enquanto a
-// apuração segura a linha ("for update"). Quem esperou na fila confere a hora de novo,
+// Lances em cotas diferentes andam juntos ("for share"), mas nenhum passa enquanto o
+// fechamento segura a linha ("for update"). Quem esperou na fila confere a hora de novo,
 // com clock_timestamp(): now() traria a hora em que a transação começou.
 export async function darLance(banco, id, cota, percentual) {
   if (typeof percentual !== 'number' || !(percentual >= 1 && percentual <= 99)) throw new ErroDeRegra('O lance vai de 1% a 99%.');
@@ -82,18 +86,30 @@ export async function darLance(banco, id, cota, percentual) {
   });
 }
 
-// Pode ser chamada por mais de um servidor ao mesmo tempo: só o primeiro apura.
-export async function encerrar(banco, id) {
+// As duas próximas podem ser chamadas por mais de um servidor ao mesmo tempo: só o primeiro muda a fase.
+export async function fecharLances(banco, id) {
   return banco.transacao(async (consultar) => {
-    const [a] = await consultar('select semente, fase from assembleias where id = $1 for update', [id]);
-    const [vencida] = await consultar('select 1 from assembleias where id = $1 and clock_timestamp() >= encerra_em', [id]);
-    if (a?.fase !== 'lances' || !vencida) return false;
+    await consultar('select 1 from assembleias where id = $1 for update', [id]);
+    const [fechada] = await consultar(
+      "update assembleias set fase = 'apurando' where id = $1 and fase = 'lances' and clock_timestamp() >= encerra_em returning id",
+      [id],
+    );
+    if (fechada) await avisar(consultar, id);
+    return Boolean(fechada);
+  });
+}
+
+// `publico` é o número da rodada anunciada na abertura.
+export async function encerrar(banco, id, publico) {
+  return banco.transacao(async (consultar) => {
+    const [a] = await consultar('select fase from assembleias where id = $1 for update', [id]);
+    if (a?.fase !== 'apurando') return false;
 
     const cotas = await consultar('select numero from cotas where assembleia_id = $1 order by numero', [id]);
     const { sorteada, vencedora } = await apurar({
-      semente: a.semente, cotas: cotas.map((c) => c.numero), lances: await buscarLances(consultar, id),
+      publico, cotas: cotas.map((c) => c.numero), lances: await buscarLances(consultar, id),
     });
-    await consultar("update assembleias set fase = 'encerrada', sorteada = $2, vencedora = $3 where id = $1", [id, sorteada, vencedora]);
+    await consultar("update assembleias set fase = 'encerrada', sorteada = $2, vencedora = $3, numero_publico = $4 where id = $1", [id, sorteada, vencedora, publico]);
     await avisar(consultar, id);
     return true;
   });
@@ -126,28 +142,30 @@ export async function simularLances(banco, id, presentes) {
 // É lida uma vez por mudança, e não uma vez por pessoa conectada.
 export async function lerSituacao(banco, id) {
   const [a] = await banco.consultar(
-    `select nome, fase, compromisso, sorteada, vencedora,
-            case when fase = 'encerrada' then semente end as semente,
-            (extract(epoch from encerra_em - clock_timestamp()) * 1000)::int as resta_ms,
+    `select nome, fase, rodada, numero_publico, sorteada, vencedora,
+            extract(epoch from encerra_em)::float8 as fim, extract(epoch from clock_timestamp())::float8 as agora,
             (select count(*) from cotas where assembleia_id = a.id)::int as total
        from assembleias a where id = $1`,
     [id],
   );
   if (!a) return null;
-  return { ...a, lances: await buscarLances(banco.consultar, id) };
+  const { fim, agora, ...resto } = a;
+  // Quanto falta para a próxima fase: o fim dos lances ou a hora do número público.
+  const proxima = { lances: fim, apurando: a.rodada && horaDaRodada(a.rodada) }[a.fase];
+  return { ...resto, resta_ms: proxima ? Math.round((proxima - agora) * 1_000) : null, lances: await buscarLances(banco.consultar, id) };
 }
 
-// O que cada um pode ver. Durante os lances, ninguém vê o valor dos outros, nem o
-// condutor. A semente só sai do banco depois do encerramento.
+// O que cada um pode ver. Durante os lances, ninguém vê o valor dos outros, nem o condutor.
+// Fechados os lances, todos aparecem de uma vez, antes de o número do sorteio existir.
 export function visaoDe({ lances, ...publico }, cota) {
   return {
     ...publico,
     cota,
     meu_lance: lances.find((l) => l.numero === cota)?.percentual ?? null,
     lances_recebidos: lances.length,
-    lances: publico.fase === 'encerrada' ? lances : null,
+    lances: ['apurando', 'encerrada'].includes(publico.fase) ? lances : null,
   };
 }
 
 export const emAndamento = async (banco) =>
-  (await banco.consultar("select id from assembleias where fase = 'lances'")).map((a) => a.id);
+  (await banco.consultar("select id from assembleias where fase in ('lances', 'apurando')")).map((a) => a.id);

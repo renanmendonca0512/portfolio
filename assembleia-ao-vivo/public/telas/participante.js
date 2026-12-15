@@ -1,6 +1,6 @@
 import { criarCronometro } from '../cronometro.js';
 import { el, plural, porcento } from '../elementos.js';
-import { resultado } from './resultado.js';
+import { apuracao, resultado } from './resultado.js';
 
 export function telaParticipante(enviar) {
   const titulo = el('h1');
@@ -26,7 +26,7 @@ export function telaParticipante(enviar) {
     const { fase, cota, meu_lance: lance } = estado;
     titulo.textContent = `Cota ${cota}`;
     situacao.textContent = descrever(estado);
-    if (fase === 'lances') relogio.acertar(estado.resta_ms);
+    if (fase === 'lances' || fase === 'apurando') relogio.acertar(estado.resta_ms);
     else relogio.parar();
     dar.textContent = lance === null ? 'Dar lance' : 'Trocar lance';
     const texto = lance === null ? 'Você ainda não deu lance.' : `Seu lance: ${porcento(lance)}. Pode trocar até o fim.`;
@@ -38,6 +38,7 @@ export function telaParticipante(enviar) {
     painel.replaceChildren(...{
       espera: () => [el('p', { className: 'leitura nota' }, 'O campo do lance aparece aqui assim que a disputa abrir.')],
       lances: () => [relogio.no, formulario, meu],
+      apurando: () => apuracao(estado, relogio),
       encerrada: () => [el('p', { className: 'veredito' }, veredito(estado)), resultado(estado, guardado)],
     }[fase]());
     if (fase === 'lances') campo.focus();
@@ -54,7 +55,7 @@ export function telaParticipante(enviar) {
 function descrever({ nome, fase, presentes, total, lances_recebidos: lances }) {
   if (fase === 'espera') return `${nome}. Aguardando a abertura, com ${plural(presentes, 'cota conectada', 'cotas conectadas')}.`;
   if (fase === 'lances') return `${nome}. ${plural(lances, 'lance recebido', 'lances recebidos')}, em ${total} cotas.`;
-  return `${nome}. Assembleia encerrada.`;
+  return `${nome}. ${fase === 'apurando' ? 'Esperando o número do sorteio' : 'Assembleia encerrada'}.`;
 }
 
 function veredito({ cota, sorteada, vencedora, meu_lance: lance }) {

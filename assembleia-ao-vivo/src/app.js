@@ -39,6 +39,7 @@ function exigirMesmaOrigem(req, res, next) {
   res.status(403).json({ erro: 'Origem não permitida.' });
 }
 
+// O drand está liberado porque cada navegador busca nele, por conta própria, o número do sorteio.
 function politicaDeConteudo(producao) {
   return {
     useDefaults: false,
@@ -46,7 +47,7 @@ function politicaDeConteudo(producao) {
       defaultSrc: ["'none'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'"],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'https://api.drand.sh'],
       formAction: ["'none'"],
       baseUri: ["'none'"],
       frameAncestors: ["'none'"],

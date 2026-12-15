@@ -1,16 +1,37 @@
-import { apurar, sha256 } from './sorteio.js';
+import { apurar, enderecoDaRodada, horaDaRodada, registrar } from './sorteio.js';
 
-// Refaz a apuração sem confiar no servidor. `guardado` é o que este navegador anotou
-// enquanto os lances estavam abertos: o compromisso e o próprio lance.
-export async function conferir(estado, guardado = {}) {
-  const { semente, compromisso, lances, total, sorteada, vencedora, cota } = estado;
+async function buscarNoDrand(rodada) {
+  const resposta = await fetch(enderecoDaRodada(rodada));
+  if (!resposta.ok) throw new Error(`resposta ${resposta.status}`);
+  return (await resposta.json()).randomness;
+}
+
+// Refaz a apuração sem confiar no servidor. `guardado` é o que este navegador anotou antes do
+// resultado: a rodada anunciada, os lances como apareceram ao fechar e o próprio lance.
+// Cada passo volta com ok: true, false ou null, quando não há como conferir daqui.
+export async function conferir(estado, guardado = {}, buscar = buscarNoDrand) {
+  const { rodada, numero_publico: publico, lances, total, sorteada, vencedora, cota } = estado;
   const passos = [];
   const anotar = (ok, texto) => passos.push({ ok, texto });
 
-  const referencia = guardado.compromisso ?? compromisso;
-  anotar(await sha256(semente) === referencia, guardado.compromisso
-    ? 'A semente revelada corresponde ao código que este navegador guardou antes do resultado.'
-    : 'A semente revelada corresponde ao código publicado. Você entrou depois do fim, então o código não foi guardado antes.');
+  if (guardado.rodada === undefined) {
+    anotar(null, 'Você entrou depois do fim. Não dá para saber, daqui, se a rodada foi anunciada antes dos lances.');
+  } else {
+    anotar(guardado.rodada === rodada, `A rodada usada é a mesma anunciada na abertura: ${guardado.rodada}.`);
+  }
+
+  if (guardado.registro === undefined) {
+    anotar(null, 'Este navegador não recebeu os lances antes de o número sair. Não dá para saber, daqui, se algum mudou depois.');
+  } else {
+    const hora = new Date(horaDaRodada(rodada) * 1_000).toLocaleTimeString('pt-BR');
+    anotar(guardado.registro === registrar(lances), `Os lances são os mesmos que este navegador recebeu antes de o número existir, às ${hora}.`);
+  }
+
+  try {
+    anotar(await buscar(rodada) === publico, 'O número usado é o que o drand publicou. Seu navegador buscou direto na fonte.');
+  } catch {
+    anotar(null, 'Não consegui consultar o drand agora. Confira sua internet e tente de novo.');
+  }
 
   if (cota !== null && guardado.lance !== undefined) {
     const registrado = lances.find((l) => l.numero === cota)?.percentual ?? null;
@@ -20,7 +41,7 @@ export async function conferir(estado, guardado = {}) {
   }
 
   const cotas = Array.from({ length: total }, (_, i) => i + 1);
-  const refeita = await apurar({ semente, cotas, lances });
+  const refeita = await apurar({ publico, cotas, lances });
   anotar(refeita.sorteada === sorteada, `Refazendo o sorteio, a cota sorteada é a ${refeita.sorteada}.`);
   anotar(refeita.vencedora === vencedora, refeita.vencedora === null
     ? 'Não há lance vencedor.'

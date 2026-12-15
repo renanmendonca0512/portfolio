@@ -1,6 +1,6 @@
 import { criarCronometro } from '../cronometro.js';
 import { botao, el, plural } from '../elementos.js';
-import { resultado } from './resultado.js';
+import { apuracao, resultado } from './resultado.js';
 
 export function telaCondutor(enviar, codigos) {
   const titulo = el('h1');
@@ -14,7 +14,7 @@ export function telaCondutor(enviar, codigos) {
     aviso.textContent = '';
     titulo.textContent = estado.nome;
     situacao.textContent = descrever(estado);
-    if (estado.fase === 'lances') relogio.acertar(estado.resta_ms);
+    if (estado.fase === 'lances' || estado.fase === 'apurando') relogio.acertar(estado.resta_ms);
     else relogio.parar();
 
     // Só redesenha quando a fase muda, para não apagar o que está sendo digitado.
@@ -26,6 +26,7 @@ export function telaCondutor(enviar, codigos) {
           relogio.no,
           botao('Simular lances das cotas sem gente', () => enviar({ tipo: 'simular' })),
           el('p', { className: 'apoio nota' }, 'Os valores ficam escondidos até o fim, inclusive de você.')],
+        apurando: () => apuracao(estado, relogio),
         encerrada: () => [resultado(estado, guardado)],
       }[estado.fase]());
     }
@@ -42,6 +43,7 @@ export function telaCondutor(enviar, codigos) {
 
 function descrever({ fase, presentes, total, lances_recebidos: lances }) {
   if (fase === 'encerrada') return `Encerrada, com ${plural(lances, 'lance', 'lances')}.`;
+  if (fase === 'apurando') return `Apurando, com ${plural(lances, 'lance', 'lances')}.`;
   const chegaram = `${plural(presentes, 'cota conectada', 'cotas conectadas')} de ${total}`;
   return fase === 'espera'
     ? `Aguardando a abertura. ${chegaram}.`

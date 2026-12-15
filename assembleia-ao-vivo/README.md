@@ -1,7 +1,8 @@
 # Assembleia ao Vivo
 
 Simula uma assembleia de consórcio em tempo real. Cada pessoa entra com a sua cota, dá o lance até o
-relógio zerar e, no fim, **confere o sorteio no próprio navegador**, sem precisar confiar no servidor.
+relógio zerar e, no fim, **confere o sorteio no próprio navegador**. Quem opera o servidor não consegue escolher quem
+ganha sem que a conferência acuse.
 
 Serve para treinar consultores: ver a disputa por dentro ensina mais que explicar. Node.js, PostgreSQL,
 WebSocket e JavaScript puro na tela. Nenhum dado é real.
@@ -15,6 +16,8 @@ npm install
 npm start
 ```
 
+O sorteio usa um número público da internet. Sem conexão, a assembleia espera por ele.
+
 Abra http://localhost:4340, crie uma assembleia e copie os códigos. Em outra aba, entre com um deles. Com
 pouca gente, o botão **Simular lances** preenche as cotas vazias, sempre identificadas como simuladas.
 
@@ -22,14 +25,22 @@ pouca gente, o botão **Simular lances** preenche as cotas vazias, sempre identi
 
 ## Como saber que o sorteio foi justo
 
-1. Antes dos lances, o servidor sorteia uma semente secreta e publica o hash dela. É um compromisso: a
-   semente não pode mais ser trocada sem que o hash deixe de bater.
-2. As cotas dão os lances, sem ver o valor das outras.
-3. No fim, a semente é revelada. A cota sorteada sai do hash de *semente + todos os lances*.
-4. O navegador de cada um refaz a conta com o compromisso que ele mesmo guardou no começo.
+O sorteio usa o [drand](https://drand.love), um número gerado em conjunto por várias organizações e publicado a cada
+3 segundos. Nenhuma delas, sozinha, sabe o próximo.
 
-Como os lances entram na conta, conhecer a semente antes não basta para saber quem ganha. O código da conta
-é um só, `public/sorteio.js`, usado pelo servidor e pelo navegador.
+1. Na abertura, o servidor anuncia **qual rodada** do drand vai decidir: uma que nasce de 10 a 13 segundos depois do
+   fim dos lances.
+2. As cotas dão os lances, sem ver o valor das outras.
+3. Os lances fecham e aparecem para todos, com o resultado ainda impossível de saber.
+4. O número nasce. A cota sorteada sai do hash de *número + todos os lances*.
+5. O navegador de cada um busca o número direto no drand, compara os lances com os que recebeu antes e refaz a conta.
+
+A primeira versão usava uma semente secreta do servidor, publicada antes em forma de hash. Parecia justo, mas não era:
+quem conhecia a semente e dava o último lance escolhia a cota sorteada. Numa simulação com 30 cotas, conseguiu em 20
+de 20 tentativas. Por isso o número passou a vir de fora e a nascer depois.
+
+O que não dá para conferir aparece como dúvida, e não como certo. É o caso de quem entra depois do fim. O código da
+conta é um só, `public/sorteio.js`, usado pelo servidor e pelo navegador.
 
 Um detalhe: fazer só `hash % quantidade` favoreceria levemente as primeiras cotas. A sobra é descartada e
 sorteada de novo, e um teste de qui-quadrado confere o equilíbrio.
@@ -51,7 +62,8 @@ Os avisos saem por `LISTEN/NOTIFY`, dentro da transação. Ninguém fica sabendo
 
 | Risco | O que foi feito |
 |---|---|
-| Ver o lance dos outros | O servidor só envia os valores depois do fim, nem o condutor os recebe antes |
+| Escolher quem ganha | O número do sorteio vem de fora e nasce depois que os lances aparecem para todos |
+| Ver o lance dos outros | O servidor só envia os valores depois de fechar, e nem o condutor os recebe antes |
 | Adivinhar o código de uma cota | São 31¹⁰ combinações, e 20 erros por minuto bloqueiam o endereço |
 | Código vazar em histórico ou registro | Vai na primeira mensagem, nunca no endereço. No banco, só o hash |
 | Outro site abrir conexão em seu nome | Origem conferida antes de aceitar o WebSocket |
@@ -62,8 +74,9 @@ Os avisos saem por `LISTEN/NOTIFY`, dentro da transação. Ninguém fica sabendo
 
 - As regras são simplificadas. Em grupos reais, o sorteio costuma seguir a Loteria Federal, e o contrato define
   os tipos de lance e o desempate.
-- Quem opera o servidor conhece a semente e poderia incluir um lance de última hora para mudar o resultado.
-  Evitar isso exige uma fonte de fora, como a própria Loteria Federal.
+- A conferência vale para quem estava conectado quando os lances fecharam, e usa o relógio do computador da pessoa. A
+  assinatura do drand não é verificada no navegador: confia-se no endereço oficial.
+- Quem opera o servidor lê os lances no banco antes do fim, mesmo que as telas não mostrem.
 - Os testes usam o PGlite, que tem uma conexão só. As travas foram escritas para vários servidores, mas a
   disputa real entre eles não foi testada. Com mais de um, a contagem de presentes seria só a de cada servidor.
 - Quem cria a assembleia recebe os códigos de todas as cotas. Assembleias são apagadas depois de 7 dias.

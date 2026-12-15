@@ -1,10 +1,21 @@
 // A conta do sorteio. Este arquivo roda no servidor, para apurar, e no navegador
 // de cada participante, para conferir.
 //
-// 1. Antes dos lances, o servidor publica o hash de uma semente secreta (compromisso).
-// 2. Depois, revela a semente. Quem quiser confere que o hash bate: ela não foi trocada.
-// 3. A cota sorteada sai de semente + lances recebidos. Os lances mudam o resultado, e
-//    por isso nem quem conhece a semente sabe quem ganha antes de encerrar.
+// 1. Na abertura, o servidor anuncia a rodada do drand que vai decidir. O drand é um número
+//    sorteado em conjunto por várias organizações e publicado a cada 3 segundos.
+// 2. Os lances fecham e aparecem para todos.
+// 3. Só depois nasce o número da rodada. A cota sorteada sai de número + lances.
+//
+// Quem opera o servidor não conhece o número enquanto ainda dá para mexer nos lances.
+
+const REDE = '52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971';
+const PRIMEIRA_RODADA = 1_692_803_367;
+const INTERVALO = 3;
+
+export const enderecoDaRodada = (rodada) => `https://api.drand.sh/${REDE}/public/${rodada}`;
+// Horários em segundos desde 1970.
+export const horaDaRodada = (rodada) => PRIMEIRA_RODADA + (rodada - 1) * INTERVALO;
+export const rodadaAPartirDe = (hora) => Math.ceil((hora - PRIMEIRA_RODADA) / INTERVALO) + 1;
 
 const emBytes = (texto) => new TextEncoder().encode(texto);
 
@@ -13,11 +24,15 @@ export async function sha256(texto) {
   return [...new Uint8Array(resumo)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+const porCota = (lances) => [...lances].sort((a, b) => a.numero - b.numero);
+
+// Todos os lances num texto só: "2:55.50,4:30.00". Igual para todos, em qualquer ordem de chegada.
+export const registrar = (lances) => porCota(lances).map((l) => `${l.numero}:${l.percentual.toFixed(2)}`).join(',');
+
 // cotas: [1, 2, 3...]   lances: [{ numero, percentual }]
-export async function apurar({ semente, cotas, lances }) {
-  const emOrdem = [...lances].sort((a, b) => a.numero - b.numero);
-  const registro = emOrdem.map((l) => `${l.numero}:${l.percentual.toFixed(2)}`).join(',');
-  const sorteada = await escolher(cotas, `${semente}|${registro}`);
+export async function apurar({ publico, cotas, lances }) {
+  const emOrdem = porCota(lances);
+  const sorteada = await escolher(cotas, `${publico}|${registrar(lances)}`);
 
   // Quem foi sorteado já está contemplado e sai da disputa por lance.
   const disputa = emOrdem.filter((l) => l.numero !== sorteada);

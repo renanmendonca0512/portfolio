@@ -6,13 +6,23 @@ import { identificar } from '../src/assembleia.js';
 import { abrirBanco } from '../src/banco.js';
 import { abrirSalas } from '../src/salas.js';
 
+// No lugar do drand: falha na primeira vez, como se a internet tivesse caído.
+const PUBLICO = 'b'.repeat(64);
+let buscas = 0;
+const buscar = async () => {
+  if (++buscas === 1) throw new Error('sem internet, de propósito');
+  return PUBLICO;
+};
+const adiantar = (id) => banco.consultar(
+  "update assembleias set encerra_em = clock_timestamp() + interval '200 milliseconds', rodada = 1 where id = $1", [id]);
+
 let banco, servidor, salas, endereco;
 before(async () => {
   banco = await abrirBanco();
   servidor = criarApp(banco, { criacoesPorHora: 12 }).listen(0);
   await new Promise((pronto) => servidor.once('listening', pronto));
   endereco = `localhost:${servidor.address().port}`;
-  salas = await abrirSalas(servidor, banco, { proxies: 1, prazoParaEntrar: 1_000 });
+  salas = await abrirSalas(servidor, banco, { proxies: 1, prazoParaEntrar: 1_000, buscar });
 }, { timeout: 180_000 });
 after(async () => {
   salas.fechar();
@@ -82,16 +92,22 @@ test('uma assembleia inteira, do primeiro código ao resultado', async () => {
   assert.equal(antes.cotas_presentes, null);
 
   // Adianta o fim no banco. A nova aba faz o servidor reler o tempo que falta.
-  await banco.consultar("update assembleias set encerra_em = clock_timestamp() + interval '200 milliseconds' where fase = 'lances'");
+  await adiantar((await identificar(banco, chave)).assembleia);
   const outraAba = abrir(codigos[1].codigo);
+  const fechada = await bia.esperar((m) => m.fase === 'apurando');
+  assert.equal(fechada.lances.length, 3);
+  assert.equal(fechada.numero_publico, null);
   const fim = await ana.esperar((m) => m.fase === 'encerrada');
   assert.equal(fim.lances.length, 3);
   assert.equal(fim.lances.find((l) => l.numero === 1).percentual, 44.44);
 
-  // Ninguém recebeu valor alheio nem semente antes do fim.
+  assert.equal(fim.numero_publico, PUBLICO);
+  assert.ok(buscas >= 2); // a primeira falhou, e a assembleia esperou
+
+  // Ninguém recebeu valor alheio com os lances abertos.
   for (const { recebidas } of [condutor, bia]) {
-    const cedo = JSON.stringify(recebidas.filter((m) => m.fase !== 'encerrada'));
-    assert.ok(!cedo.includes('33.33') && !cedo.includes('44.44') && !cedo.includes(fim.semente));
+    const cedo = JSON.stringify(recebidas.filter((m) => ['espera', 'lances'].includes(m.fase)));
+    assert.ok(!cedo.includes('33.33') && !cedo.includes('44.44'));
   }
   for (const { ws } of [condutor, ana, bia, outraAba]) ws.close();
 });
@@ -99,9 +115,9 @@ test('uma assembleia inteira, do primeiro código ao resultado', async () => {
 test('assembleia aberta antes de uma queda é retomada e encerrada', async () => {
   const { chave } = await novoGrupo();
   const { assembleia: id } = await identificar(banco, chave);
-  await banco.consultar("update assembleias set fase = 'lances', encerra_em = clock_timestamp() - interval '1 minute' where id = $1", [id]);
+  await banco.consultar("update assembleias set fase = 'lances', encerra_em = clock_timestamp() - interval '1 minute', rodada = 1 where id = $1", [id]);
   const outro = criarApp(banco).listen(0);
-  const outrasSalas = await abrirSalas(outro, banco);
+  const outrasSalas = await abrirSalas(outro, banco, { buscar });
   let fase;
   for (let i = 0; i < 100 && fase !== 'encerrada'; i++) {
     await new Promise((r) => setTimeout(r, 100));

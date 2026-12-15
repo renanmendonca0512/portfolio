@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import {
-  ErroDeRegra, abrirLances, criarAssembleia, darLance, encerrar, identificar, lerSituacao, simularLances, visaoDe,
+  ErroDeRegra, abrirLances, criarAssembleia, darLance, encerrar, fecharLances, identificar, lerSituacao, simularLances, visaoDe,
 } from '../src/assembleia.js';
 import { abrirBanco } from '../src/banco.js';
+import { horaDaRodada } from '../public/sorteio.js';
 
 let banco;
 before(async () => { banco = await abrirBanco(); }, { timeout: 180_000 });
@@ -17,6 +18,12 @@ async function nova(cotas = 5, { aberta = true } = {}) {
 }
 const mudarFim = (id, intervalo) =>
   banco.consultar('update assembleias set encerra_em = clock_timestamp() + $2::text::interval where id = $1', [id, intervalo]);
+const PUBLICO = 'a'.repeat(64);
+const terminar = async (id) => {
+  await mudarFim(id, '-1 second');
+  assert.equal(await fecharLances(banco, id), true);
+  assert.equal(await encerrar(banco, id, PUBLICO), true);
+};
 const estado = async (id, cota = null) => visaoDe(await lerSituacao(banco, id), cota);
 
 test('a credencial diz quem entra, e no banco só há hash', async () => {
@@ -70,32 +77,48 @@ test('lance depois do prazo não entra, mesmo antes de alguém apurar', async ()
   assert.equal(visto.lances_recebidos, 1);
 });
 
+test('a rodada é marcada na abertura e nasce de 10 a 13 segundos depois do fim dos lances', async () => {
+  const { id } = await nova(3, { aberta: false });
+  assert.equal((await estado(id)).rodada, null);
+  await abrirLances(banco, id, 60);
+  const { rodada } = await estado(id, 1);
+  const [{ fim }] = await banco.consultar('select extract(epoch from encerra_em)::float8 as fim from assembleias where id = $1', [id]);
+  const espera = horaDaRodada(rodada) - fim;
+  assert.ok(espera >= 9.999 && espera < 13.001, `espera de ${espera}`);
+  await terminar(id);
+  assert.equal((await estado(id)).rodada, rodada);
+});
+
 test('não dá para encerrar antes da hora, e só uma apuração vale', async () => {
   const { id } = await nova();
   await Promise.all([1, 2, 3, 4, 5].map((cota) => darLance(banco, id, cota, cota * 10)));
-  assert.equal(await encerrar(banco, id), false);
+  assert.equal(await fecharLances(banco, id), false);
   await mudarFim(id, '-1 second');
-  const apuracoes = await Promise.all([encerrar(banco, id), encerrar(banco, id), encerrar(banco, id)]);
-  assert.deepEqual(apuracoes.filter(Boolean), [true]);
+  assert.equal(await encerrar(banco, id, PUBLICO), false); // os lances ainda não foram fechados
+  for (const fazer of [() => fecharLances(banco, id), () => encerrar(banco, id, PUBLICO)]) {
+    assert.deepEqual((await Promise.all([fazer(), fazer(), fazer()])).filter(Boolean), [true]);
+  }
   const { sorteada, vencedora } = await estado(id);
   assert.equal(vencedora, sorteada === 5 ? 4 : 5);
 });
 
-test('valores e semente ficam escondidos até o fim', async () => {
+test('valores ficam escondidos até fechar, e então aparecem antes do sorteio', async () => {
   const { id } = await nova();
   await darLance(banco, id, 1, 41.37);
   for (const cota of [null, 2]) {
     const visto = await estado(id, cota);
-    assert.equal(visto.semente, null);
     assert.equal(visto.lances, null);
     assert.equal(visto.meu_lance, null);
     assert.ok(!JSON.stringify(visto).includes('41.37'));
   }
   await mudarFim(id, '-1 second');
-  await encerrar(banco, id);
-  const fim = await estado(id, 2);
-  assert.match(fim.semente, /^[0-9a-f]{64}$/);
-  assert.equal(fim.lances[0].percentual, 41.37);
+  await fecharLances(banco, id);
+  const fechada = await estado(id, 2);
+  assert.equal(fechada.lances[0].percentual, 41.37);
+  assert.deepEqual([fechada.fase, fechada.sorteada, fechada.numero_publico], ['apurando', null, null]);
+  await assert.rejects(darLance(banco, id, 2, 90), /não estão abertos/);
+  await encerrar(banco, id, PUBLICO);
+  assert.equal((await estado(id, 2)).numero_publico, PUBLICO);
 });
 
 test('a simulação só usa cota livre, é identificada e cede para o lance de verdade', async () => {
@@ -106,7 +129,7 @@ test('a simulação só usa cota livre, é identificada e cede para o lance de v
   await darLance(banco, id, 3, 22);
   await mudarFim(id, '-1 second');
   await assert.rejects(simularLances(banco, id, []), ErroDeRegra);
-  await encerrar(banco, id);
+  await terminar(id);
   const { lances } = await estado(id);
   assert.deepEqual(lances.filter((l) => !l.simulado).map((l) => [l.numero, l.percentual]), [[1, 50], [3, 22]]);
   assert.deepEqual(lances.filter((l) => l.simulado).map((l) => l.numero), [4, 5, 6]);

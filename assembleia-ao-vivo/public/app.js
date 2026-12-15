@@ -1,4 +1,5 @@
 import { conectar } from './conexao.js';
+import { horaDaRodada, registrar } from './sorteio.js';
 import { telaCondutor } from './telas/condutor.js';
 import { telaEntrada } from './telas/entrada.js';
 import { telaParticipante } from './telas/participante.js';
@@ -57,11 +58,17 @@ function entrar(dados) {
   });
 }
 
-// O que vale para a conferência é o que foi visto antes do resultado. O compromisso é
-// o primeiro recebido: se o servidor mudar depois, a conferência acusa.
-function anotar({ fase, compromisso, meu_lance: lance, cota }) {
-  if (fase === 'encerrada') return;
-  guardar({ ...guardado, compromisso: guardado.compromisso ?? compromisso, ...(cota !== null && { lance }) });
+// O que vale para a conferência é o que foi visto antes do resultado. Da rodada e dos lances,
+// fica o primeiro recebido: se o servidor mudar depois, a conferência acusa.
+function anotar({ fase, rodada, lances, meu_lance: lance, cota }) {
+  if (fase === 'espera' || fase === 'encerrada') return;
+  const antesDoNumero = fase === 'apurando' && Date.now() / 1_000 < horaDaRodada(rodada);
+  guardar({
+    ...guardado,
+    rodada: guardado.rodada ?? rodada,
+    registro: guardado.registro ?? (antesDoNumero ? registrar(lances) : undefined),
+    ...(cota !== null && { lance }),
+  });
 }
 
 sair.onclick = () => mostrarEntrada();

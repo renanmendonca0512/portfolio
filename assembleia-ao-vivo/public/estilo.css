@@ -67,6 +67,8 @@ h2 + .leitura { margin: .3rem 0 1rem; }
 .provas:empty { display: none; }
 .provas li { margin-top: .35rem; }
 .provas .certo::marker { content: "✓  "; color: var(--bom); }
+.provas .sem-prova { color: var(--texto-2); }
+.provas .sem-prova::marker { content: "–  "; }
 .provas .errado { color: var(--erro); }
 .provas .errado::marker { content: "✗  "; }
 details { margin-top: 1rem; }
