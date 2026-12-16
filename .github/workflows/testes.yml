@@ -59,7 +59,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: teste
         ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
     env:
       BANCO_DE_TESTE: postgres://postgres:teste@localhost:5432/postgres
     defaults:

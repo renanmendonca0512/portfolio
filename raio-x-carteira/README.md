@@ -27,7 +27,10 @@ Abra http://localhost:4310. A senha de demonstração é `carteira-demo`.
 | `sul@exemplo.test` | Só a unidade Sul |
 
 `npm test` roda os testes. Pare o servidor antes de usar `npm run popular`: o banco embutido aceita
-um processo por vez.
+um processo por vez. Com `BANCO_DE_TESTE` apontando para um servidor PostgreSQL vazio, os testes rodam nele, com a troca
+da carteira disputada por várias conexões. **Esse banco é apagado.**
+
+`npm run online` abre a versão sem servidor em http://localhost:4312.
 
 Para usar um servidor PostgreSQL, copie `.env.example` para `.env` e preencha `DATABASE_URL`.
 

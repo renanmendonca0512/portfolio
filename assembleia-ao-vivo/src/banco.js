@@ -22,7 +22,7 @@ async function conectarServidor(url) {
   const { default: pg } = await import('pg');
   const pool = new pg.Pool({ connectionString: url, max: 10 });
   pool.on('error', (erro) => console.error('Conexão com o banco perdida:', erro.message));
-  let ouvinte = null;
+  const ouvintes = [];
   return {
     consultar: async (sql, valores = []) => (await pool.query(sql, valores)).rows,
     executar: (script) => pool.query(script),
@@ -41,7 +41,8 @@ async function conectarServidor(url) {
       }
     },
     async ouvir(aoMudar) {
-      ouvinte = new pg.Client({ connectionString: url });
+      const ouvinte = new pg.Client({ connectionString: url });
+      ouvintes.push(ouvinte);
       // Sem este canal os participantes deixam de receber novidades. Melhor cair e
       // ser reiniciado do que continuar de pé parecendo que está tudo bem.
       ouvinte.on('error', (erro) => { throw erro; });
@@ -50,7 +51,7 @@ async function conectarServidor(url) {
       await ouvinte.query(`listen ${CANAL}`);
     },
     async fechar() {
-      await ouvinte?.end();
+      await Promise.all(ouvintes.map((ouvinte) => ouvinte.end()));
       await pool.end();
     },
   };

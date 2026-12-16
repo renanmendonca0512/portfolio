@@ -21,7 +21,8 @@ O sorteio usa um número público da internet. Sem conexão, a assembleia espera
 Abra http://localhost:4340, crie uma assembleia e copie os códigos. Em outra aba, entre com um deles. Com
 pouca gente, o botão **Simular lances** preenche as cotas vazias, sempre identificadas como simuladas.
 
-`npm test` roda os testes.
+`npm test` roda os testes. Com `BANCO_DE_TESTE` apontando para um servidor PostgreSQL vazio, roda também os de disputa
+entre conexões. **Esse banco é apagado.**
 
 ## Como saber que o sorteio foi justo
 
@@ -77,8 +78,8 @@ Os avisos saem por `LISTEN/NOTIFY`, dentro da transação. Ninguém fica sabendo
 - A conferência vale para quem estava conectado quando os lances fecharam, e usa o relógio do computador da pessoa. A
   assinatura do drand não é verificada no navegador: confia-se no endereço oficial.
 - Quem opera o servidor lê os lances no banco antes do fim, mesmo que as telas não mostrem.
-- Os testes usam o PGlite, que tem uma conexão só. As travas foram escritas para vários servidores, mas a
-  disputa real entre eles não foi testada. Com mais de um, a contagem de presentes seria só a de cada servidor.
+- As travas foram testadas com duas aplicações no mesmo PostgreSQL e 200 lances no instante do fechamento. Com mais de
+  um servidor, a contagem de presentes é só a de cada um.
 - Quem cria a assembleia recebe os códigos de todas as cotas. Assembleias são apagadas depois de 7 dias.
 
 ## Pastas

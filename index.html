@@ -24,8 +24,8 @@
         <div>
           <h3>Raio-X da Carteira</h3>
           <p>Em que mês de vida as cotas cancelam, e em quais safras, unidades e consultores isso se concentra. Cada gráfico tem um botão que mostra o SQL que o gerou.</p>
-          <p class="apoio">PostgreSQL, SQL sem ORM. Roda no seu computador.</p>
-          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/raio-x-carteira">Como rodar e código</a></p>
+          <p class="apoio">PostgreSQL, SQL sem ORM. Na versão online, o banco roda dentro do navegador e pode levar um minuto para abrir.</p>
+          <p class="links"><a class="abrir" href="raio-x-carteira/">Abrir</a> <a href="https://github.com/renanmendonca0512/portfolio/tree/main/raio-x-carteira">Código</a></p>
         </div>
       </article>
 
@@ -40,12 +40,12 @@
       </article>
 
       <article class="destaque">
-        <img src="imagens/trilha-consultor.webp" width="1680" height="1050" loading="lazy" alt="Tela que compara as vendas de quem fez e de quem não fez cada treinamento.">
+        <img src="imagens/esteira-dados.webp" width="1680" height="1050" loading="lazy" alt="Terminal em que a importação é derrubada duas vezes, continua e confere com o resultado esperado.">
         <div>
-          <h3>Trilha do Consultor</h3>
-          <p>Treinamentos curtos com quiz. O gestor vê onde a equipe erra, e a direção vê se o treinamento mudou as vendas, comparando com quem ainda não fez.</p>
-          <p class="apoio">SQLite e três perfis de acesso. Roda no seu computador.</p>
-          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/trilha-consultor">Como rodar e código</a></p>
+          <h3>Esteira de Dados</h3>
+          <p>Importa arquivos grandes para o PostgreSQL. Se cair no meio, continua de onde parou, sem repetir nem perder linha. A demonstração derruba o processo duas vezes e confere tudo.</p>
+          <p class="apoio">PostgreSQL e Node.js, no terminal. Roda no seu computador.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/esteira-dados">Como rodar e código</a></p>
         </div>
       </article>
 
@@ -53,7 +53,7 @@
         <img src="imagens/assembleia-ao-vivo.webp" width="1680" height="1050" loading="lazy" alt="Assembleia em andamento, com o relógio e a contagem de lances recebidos.">
         <div>
           <h3>Assembleia ao Vivo</h3>
-          <p>Uma assembleia simulada em tempo real, para treinar consultores. Cada pessoa dá o lance da sua cota e, no fim, confere o sorteio no próprio navegador.</p>
+          <p>Uma assembleia simulada em tempo real, para treinar consultores. O sorteio usa um número público que só nasce depois dos lances, e cada pessoa confere a conta no próprio navegador.</p>
           <p class="apoio">WebSocket e PostgreSQL. Roda no seu computador.</p>
           <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/assembleia-ao-vivo">Como rodar e código</a></p>
         </div>
@@ -86,9 +86,9 @@
         <li><h3>Fila Justa</h3>
           <p>Distribui os leads por regra, respeitando limite e prazo, e explica por que cada um foi para quem foi.</p>
           <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/fila-justa">Como rodar e código</a></p></li>
-        <li><h3>Esteira de Dados</h3>
-          <p>Importa arquivos grandes para o PostgreSQL. Se cair no meio, continua de onde parou, sem repetir nem perder linha.</p>
-          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/esteira-dados">Como rodar e código</a></p></li>
+        <li><h3>Trilha do Consultor</h3>
+          <p>Treinamentos curtos com quiz. O gestor vê onde a equipe erra, e a direção compara as vendas de quem fez e de quem ainda não fez.</p>
+          <p class="links"><a href="https://github.com/renanmendonca0512/portfolio/tree/main/trilha-consultor">Como rodar e código</a></p></li>
       </ul>
     </section>
   </main>

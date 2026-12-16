@@ -29,7 +29,7 @@ SQL e as definições dos indicadores precisam estar à vista.
 | 9 | Confere Planilha: limpeza de dados no navegador | `confere-planilha` | - |
 | 10 | Lance Certo: simulador de consórcio | `lance-certo` | - |
 
-Na página inicial, quatro em destaque: Raio-X, Mini SQL, Trilha do Consultor e Assembleia ao Vivo.
+Na página inicial, quatro em destaque: Raio-X, Mini SQL, Esteira de Dados e Assembleia ao Vivo.
 
 ## Decisões e alternativas
 

@@ -40,7 +40,8 @@ npm run esteira -- situacao
 npm run esteira -- rejeitadas 1 --para corrigir.csv
 ```
 
-`npm test` roda os testes.
+`npm test` roda os testes. Com `BANCO_DE_TESTE` apontando para um servidor PostgreSQL vazio, roda também os de disputa
+entre processos. **Esse banco é apagado.**
 
 ## Como funciona
 
@@ -81,8 +82,8 @@ As consultas principais estão em `sql/`.
 
 ## Limites conhecidos
 
-- Os testes usam o PGlite, que tem uma conexão só: os trabalhadores se revezam. A reserva foi escrita para vários
-  processos num servidor, mas a disputa real entre eles não foi testada.
+- A disputa foi testada num servidor PostgreSQL com quatro processos importando o mesmo arquivo, um deles derrubado no
+  meio. Não foi medida com dezenas de processos nem com a rede caindo. O banco embutido aceita um processo por vez.
 - A demonstração derruba o processo, não o computador.
 - O arquivo não pode ser alterado durante a importação.
 - As colunas são as da planilha de contratos. Outro formato exige mudar a validação e a tabela.
