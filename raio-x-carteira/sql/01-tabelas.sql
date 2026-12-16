@@ -35,8 +35,11 @@ create table if not exists parcelas (
 -- continua dando o mesmo número quando aberto em janeiro.
 create table if not exists posicao (
   unica      boolean primary key default true check (unica),
-  data_base  date not null
+  data_base  date not null,
+  -- Dados de demonstração são identificados na tela.
+  ficticia   boolean not null default false
 );
+alter table posicao add column if not exists ficticia boolean not null default false;
 
 create table if not exists usuarios (
   id          int generated always as identity primary key,

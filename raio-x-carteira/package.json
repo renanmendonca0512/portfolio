@@ -8,7 +8,9 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/servidor.js",
     "popular": "node --env-file-if-exists=.env scripts/popular.js",
-    "test": "node --test"
+    "online": "node online/servir.js",
+    "copiar-pglite": "node scripts/copiar-pglite.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

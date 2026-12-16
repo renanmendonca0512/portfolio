@@ -5,6 +5,9 @@ consultores isso se concentra. Node.js, PostgreSQL com SQL direto, sem ORM, e Ja
 
 Todos os dados são fictícios e gerados pelo próprio projeto.
 
+**[Abrir a versão online](https://renanmendonca0512.github.io/portfolio/raio-x-carteira/)**: o mesmo painel, com o mesmo
+SQL, num PostgreSQL que roda dentro do navegador. Dá para importar a sua carteira, e ela não sai do seu computador.
+
 ## Como rodar
 
 Precisa do Node.js 22 ou mais novo. Não precisa instalar o PostgreSQL.
@@ -27,6 +30,12 @@ Abra http://localhost:4310. A senha de demonstração é `carteira-demo`.
 um processo por vez.
 
 Para usar um servidor PostgreSQL, copie `.env.example` para `.env` e preencha `DATABASE_URL`.
+
+## Importar uma carteira
+
+O botão **Importar carteira**, da diretoria, recebe um CSV com uma linha por cota. A própria tela tem um modelo. Aceita
+datas e valores no formato brasileiro e os arquivos que o Excel salva. Com uma linha errada, nada é importado, e a
+mensagem diz quais são.
 
 ## Como os números são calculados
 
@@ -72,7 +81,9 @@ Em produção, use HTTPS e `NODE_ENV=production`.
 
 - Os padrões dos dados foram plantados de propósito (veja `src/carteira-ficticia.js`). Os números não
   descrevem nenhuma empresa.
-- Não há tela para importar carteira nem para cadastrar usuários.
+- Não há tela para cadastrar usuários.
+- Importar troca a carteira inteira. Não há atualização parcial nem histórico de posições.
+- A versão online guarda tudo na memória: recarregar a página volta ao exemplo.
 - O limite de tentativas fica na memória: com mais de um servidor, precisa ir para o banco.
 
 ## Pastas
@@ -81,5 +92,6 @@ Em produção, use HTTPS e `NODE_ENV=production`.
 sql/            tabelas, visões e consultas
 src/            API, login e gerador da carteira fictícia
 public/         telas
+online/         versão sem servidor, que reusa public/, src/ e sql/. A pasta pglite/ é de terceiros
 test/           contas com resultado conhecido e cenários de ataque
 ```

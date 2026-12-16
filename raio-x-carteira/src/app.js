@@ -2,17 +2,16 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { fileURLToPath } from 'node:url';
-import { INDICADORES, SQL, cancelamentos, indicador, opcoesDeFiltro } from './consultas.js';
+import { COLUNAS_CSV, INDICADORES, criarConsultas } from './consultas.js';
 import { paraCsv } from './csv.js';
 import { ErroDeEntrada, lerFiltros } from './filtros.js';
+import { gravarCarteira } from './gravar.js';
+import { lerCarteira } from './importar.js';
 import { apagarCookie, entrar, gravarCookie, sair, usuarioDaSessao } from './sessao.js';
-
-const LIMITE_DA_LISTA = 100;
-const COLUNAS_CSV = [
-  'contrato', 'consultor', 'unidade', 'segmento', 'credito', 'vendida_em', 'cancelada_em', 'mes_de_vida',
-];
+import { SQL } from './sql.js';
 
 export function criarApp(banco, { producao = false, proxies = 0, tentativasDeLogin = 10 } = {}) {
+  const consultas = criarConsultas(banco, SQL);
   const app = express();
   app.set('trust proxy', proxies);
   app.use(helmet({ contentSecurityPolicy: politicaDeConteudo(producao), strictTransportSecurity: producao }));
@@ -24,7 +23,9 @@ export function criarApp(banco, { producao = false, proxies = 0, tentativasDeLog
   });
   app.use('/api', limite({ minutos: 1, maximo: 300 }));
   app.use('/api', exigirMesmaOrigem);
-  app.use(express.json({ limit: '5kb' }));
+  // A carteira importada é maior, e só é lida depois de conferir quem envia.
+  const json = express.json({ limit: '5kb' });
+  app.use((req, res, next) => (req.path === '/api/carteira' ? next() : json(req, res, next)));
 
   const limiteDeLogin = limite({ minutos: 15, maximo: tentativasDeLogin, soFalhas: true });
   app.post('/api/entrar', limiteDeLogin, async (req, res) => {
@@ -51,22 +52,31 @@ export function criarApp(banco, { producao = false, proxies = 0, tentativasDeLog
 
   app.get('/api/eu', async (req, res) => {
     const { nome, perfil } = req.usuario;
-    res.json({ nome, perfil, ...(await opcoesDeFiltro(banco, req.usuario)) });
+    res.json({ nome, perfil, ...(await consultas.opcoesDeFiltro(req.usuario)) });
   });
 
   app.get('/api/indicadores/:nome', async (req, res) => {
     if (!INDICADORES.includes(req.params.nome)) throw new ErroDeEntrada('Indicador não encontrado.', 404);
-    res.json(await indicador(banco, req.params.nome, lerFiltros(req.query, req.usuario)));
+    res.json(await consultas.indicador(req.params.nome, lerFiltros(req.query, req.usuario)));
   });
 
   app.get('/api/cancelamentos', async (req, res) => {
-    const linhas = await cancelamentos(banco, lerFiltros(req.query, req.usuario), LIMITE_DA_LISTA);
-    res.json({ total: linhas[0]?.total ?? 0, linhas: linhas.map(({ total, ...linha }) => linha) });
+    res.json(await consultas.listaDeCancelamentos(lerFiltros(req.query, req.usuario)));
   });
 
   app.get('/api/cancelamentos.csv', async (req, res) => {
-    const linhas = await cancelamentos(banco, lerFiltros(req.query, req.usuario));
+    const linhas = await consultas.cancelamentos(lerFiltros(req.query, req.usuario));
     res.attachment('cancelamentos.csv').type('text/csv').send(paraCsv(linhas, COLUNAS_CSV));
+  });
+
+  // Troca a carteira inteira. Só a diretoria, que é quem enxerga todas as unidades.
+  const soDiretoria = (req, res, next) => {
+    if (req.usuario.perfil !== 'diretoria') throw new ErroDeEntrada('Só a diretoria pode importar a carteira.', 403);
+    next();
+  };
+  app.post('/api/carteira', soDiretoria, express.json({ limit: '15mb' }), async (req, res) => {
+    const nova = lerCarteira(req.body);
+    res.json(await banco.transacao((consultar) => gravarCarteira(consultar, nova)));
   });
 
   app.get('/api/sql/:nome', (req, res) => {

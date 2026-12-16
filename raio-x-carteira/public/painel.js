@@ -1,44 +1,46 @@
 import { el, tabela, vazio } from './elementos.js';
 import { SEGMENTOS, data, dinheiro, dinheiroCurto, inteiro, mesAno, porcento } from './formatos.js';
 import * as graficos from './graficos.js';
+import { ligarImportacao } from './importacao.js';
 
 const $ = (seletor) => document.querySelector(seletor);
 const filtros = $('#filtros');
 let detalhe = null; // safra ou consultor clicado: { campo, valor, nome }
 let pedidoAtual = 0;
-
-async function buscar(rota, params) {
-  const res = await fetch(`/api/${rota}${params ? `?${params}` : ''}`);
-  if (res.status === 401) {
-    location.replace('/entrar.html');
-    return new Promise(() => {}); // a página já está trocando
-  }
-  const corpo = await res.json();
-  if (!res.ok) throw new Error(corpo.erro);
-  return corpo;
-}
+let fonte;
 
 function parametros(extra = {}) {
   const campos = { ...Object.fromEntries(new FormData(filtros)), ...extra };
   return new URLSearchParams(Object.entries(campos).filter(([, valor]) => valor !== ''));
 }
 
-async function iniciar() {
-  const eu = await buscar('eu');
+export function iniciar(deOnde) {
+  fonte = deOnde;
+  $('#sair').hidden = !fonte.sair;
+  $('#sair').addEventListener('click', () => fonte.sair());
+  ligarImportacao(fonte, carregar);
+  carregar().catch(avisar);
+}
+
+async function carregar() {
+  detalhe = null;
+  const eu = await fonte.eu();
   $('#quem').textContent = eu.nome;
+  $('#abrir-importar').hidden = eu.perfil !== 'diretoria';
   if (!eu.data_base) {
     $('#manchete').textContent = 'A carteira está vazia. Rode "npm run popular".';
     return;
   }
-  $('#posicao').textContent = `Posição de ${data(eu.data_base)} · dados fictícios`;
+  $('#posicao').textContent = `Posição de ${data(eu.data_base)}${eu.ficticia ? ' · dados fictícios' : ''}`;
 
   const opcao = (value, texto) => el('option', { value }, texto);
-  filtros.unidade.append(
+  filtros.reset();
+  filtros.unidade.replaceChildren(
     ...(eu.perfil === 'diretoria' ? [opcao('', 'Todas')] : []),
     ...eu.unidades.map((u) => opcao(u.id, u.nome)),
   );
   filtros.unidade.disabled = eu.perfil !== 'diretoria';
-  filtros.desde.append(opcao('', 'O início'), ...eu.safras.map((s) => opcao(s, mesAno(s))));
+  filtros.desde.replaceChildren(opcao('', 'O início'), ...eu.safras.map((s) => opcao(s, mesAno(s))));
   await atualizar();
 }
 
@@ -49,7 +51,7 @@ async function atualizar() {
   try {
     const params = parametros();
     const [[resumo], curva, safras, consultores, atrasos] = await Promise.all(
-      ['resumo', 'curva', 'safras', 'consultores', 'atrasos'].map((nome) => buscar(`indicadores/${nome}`, params)),
+      ['resumo', 'curva', 'safras', 'consultores', 'atrasos'].map((nome) => fonte.indicador(nome, params)),
     );
     if (pedido !== pedidoAtual) return; // o filtro mudou enquanto carregava
 
@@ -99,13 +101,12 @@ async function abrirDetalhe(novo) {
 
 async function listarContratos() {
   const params = parametros(detalhe ? { [detalhe.campo]: detalhe.valor } : {});
-  const { total, linhas } = await buscar('cancelamentos', params);
+  const { total, linhas } = await fonte.cancelamentos(params);
   $('#contratos-titulo').textContent = `Contratos cancelados${detalhe ? `: ${detalhe.nome}` : ''}`;
   $('#contratos-apoio').textContent = total > linhas.length
     ? `Mostrando os ${linhas.length} mais recentes de ${inteiro(total)}. O CSV traz todos.`
     : `${inteiro(total)} no total.`;
   $('#limpar').hidden = !detalhe;
-  $('#csv').href = `/api/cancelamentos.csv?${params}`;
   $('#contratos-tabela').replaceChildren(linhas.length ? tabela([
     { titulo: 'Contrato', valor: (l) => l.contrato },
     { titulo: 'Consultor', valor: (l) => l.consultor },
@@ -124,9 +125,13 @@ function avisar(erro) {
 
 filtros.addEventListener('change', () => { detalhe = null; atualizar(); });
 $('#limpar').addEventListener('click', () => { detalhe = null; listarContratos().catch(avisar); });
-$('#sair').addEventListener('click', async () => {
-  await fetch('/api/sair', { method: 'POST' });
-  location.replace('/entrar.html');
+$('#csv').addEventListener('click', async () => {
+  try {
+    const href = await fonte.baixarCsv(parametros(detalhe ? { [detalhe.campo]: detalhe.valor } : {}));
+    el('a', { href, download: 'cancelamentos.csv' }).click();
+  } catch (erro) {
+    avisar(erro);
+  }
 });
 $('#copiar').addEventListener('click', async (evento) => {
   await navigator.clipboard.writeText($('#sql-texto').textContent);
@@ -134,13 +139,10 @@ $('#copiar').addEventListener('click', async (evento) => {
 });
 for (const botao of document.querySelectorAll('[data-sql]')) {
   botao.addEventListener('click', async () => {
-    const res = await fetch(`/api/sql/${botao.dataset.sql}`);
-    if (!res.ok) return avisar(new Error('Não foi possível abrir a consulta.'));
+    const sql = await fonte.sql(botao.dataset.sql);
     $('#sql-titulo').textContent = botao.closest('section').querySelector('h2').textContent;
-    $('#sql-texto').textContent = await res.text();
+    $('#sql-texto').textContent = sql;
     $('#copiar').textContent = 'Copiar';
     $('#janela-sql').showModal();
   });
 }
-
-iniciar().catch(avisar);

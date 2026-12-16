@@ -86,6 +86,7 @@ export function gerarCarteira(semente = 2026) {
 
         cotas.push({
           consultor: consultor.nome,
+          unidade: consultor.unidade,
           contrato: `CT-${String(id).padStart(5, '0')}`,
           segmento,
           credito: inteiro(faixa.de, faixa.ate) * 1000,

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { abrirBanco } from '../src/banco.js';
-import { cancelamentos, indicador } from '../src/consultas.js';
+import { criarConsultas } from '../src/consultas.js';
 import { popular } from '../src/popular.js';
+import { SQL } from '../src/sql.js';
+import { bancoDeTeste } from './apoio.js';
 
 // Carteira pequena, com resultado conhecido. Data-base: 30/06/2026.
 const cota = (contrato, vendida_em, cancelada_em, consultor = 'Ana') => ({
-  consultor, contrato, segmento: 'auto', credito: 100_000, vendida_em, cancelada_em,
+  consultor, unidade: consultor === 'Ana' ? 'A' : 'B', contrato, segmento: 'auto', credito: 100_000, vendida_em, cancelada_em,
 });
 const carteira = {
   unidades: ['A', 'B'],
@@ -28,9 +29,12 @@ const carteira = {
 };
 const SEM_FILTRO = { unidade: null, segmento: null, desde: null, consultor: null, safra: null };
 
-let banco;
+let banco, consultas;
+const indicador = (_, ...resto) => consultas.indicador(...resto);
+const cancelamentos = (_, ...resto) => consultas.cancelamentos(...resto);
 before(async () => {
-  banco = await abrirBanco();
+  banco = await bancoDeTeste();
+  consultas = criarConsultas(banco, SQL);
   await popular(banco, { senha: 'teste', usuarios: [], carteira, dataBase: '2026-06-30' });
 });
 after(() => banco.fechar());

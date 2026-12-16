@@ -69,7 +69,7 @@ export const curvaEmTabela = (linhas) => tabela([
 ], linhas);
 
 export function atrasos(linhas) {
-  if (!linhas.length) return vazio('Ainda não há cotas com 12 meses completos neste recorte.');
+  if (!linhas.length) return vazio('Ainda não há cotas com 12 meses completos e parcelas informadas neste recorte.');
   const nomes = ['Nenhuma em atraso', '1 em atraso', '2 ou 3 em atraso'];
   const maior = Math.max(...linhas.map((l) => l.taxa), 0.01);
   return el('div', {}, ...linhas.map((l) =>

@@ -3,12 +3,16 @@ import { fileURLToPath } from 'node:url';
 
 const PASTA_SQL = new URL('../sql/', import.meta.url);
 
+// Dois processos abrindo juntos num banco novo tentariam criar as mesmas tabelas, e um deles
+// cairia. A trava vale até o fim do script e faz o segundo esperar o primeiro.
+const UM_POR_VEZ = 'select pg_advisory_xact_lock(7301);';
+
 // Com `url`, conecta num servidor PostgreSQL. Sem ela, usa o PGlite (o mesmo
 // PostgreSQL rodando dentro do Node), em `pasta` ou só na memória.
 export async function abrirBanco({ url, pasta } = {}) {
   const banco = url ? await conectarServidor(url) : await abrirEmbutido(pasta);
   for (const arquivo of ['01-tabelas.sql', '02-visoes.sql']) {
-    await banco.executar(await readFile(new URL(arquivo, PASTA_SQL), 'utf8'));
+    await banco.executar(`${UM_POR_VEZ}\n${await readFile(new URL(arquivo, PASTA_SQL), 'utf8')}`);
   }
   return banco;
 }

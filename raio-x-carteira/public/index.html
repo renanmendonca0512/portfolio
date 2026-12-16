@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Raio-X da Carteira</title>
   <link rel="stylesheet" href="estilo.css">
-  <script type="module" src="painel.js"></script>
+  <script type="module" src="entrada.js"></script>
 </head>
 <body>
   <header class="topo">
     <strong>Raio-X da Carteira</strong>
     <span id="posicao"></span>
     <span class="quem" id="quem"></span>
-    <button type="button" id="sair">Sair</button>
+    <button type="button" id="abrir-importar" hidden>Importar carteira</button>
+    <button type="button" id="sair" hidden>Sair</button>
   </header>
 
   <main id="painel" aria-busy="true">
@@ -79,7 +80,7 @@
       <header>
         <h2 id="contratos-titulo">Contratos cancelados</h2>
         <button type="button" id="limpar" hidden>Mostrar todos</button>
-        <a class="botao" id="csv" download>Baixar CSV</a>
+        <button type="button" id="csv">Baixar CSV</button>
         <button type="button" data-sql="cancelamentos">Ver SQL</button>
       </header>
       <p class="apoio" id="contratos-apoio"></p>
@@ -94,6 +95,23 @@
       <form method="dialog"><button>Fechar</button></form>
     </header>
     <pre><code id="sql-texto"></code></pre>
+  </dialog>
+  <dialog id="janela-importar" aria-labelledby="importar-titulo">
+    <header><h2 id="importar-titulo">Importar carteira</h2></header>
+    <p>Um CSV com uma linha por cota. Ele troca a carteira que está na tela.</p>
+    <p class="apoio">Colunas: contrato, consultor, unidade, segmento, credito, vendida_em e cancelada_em. Para o gráfico de
+      atraso, também vence_1, paga_1 e assim até a 3. <a id="modelo" href="#" download="modelo-carteira.csv">Baixar modelo</a></p>
+    <p class="apoio" id="importar-online">O arquivo não sai do seu computador, e nada fica guardado: ao recarregar a página, volta o exemplo.
+      <button type="button" class="texto" id="exemplo">Voltar ao exemplo agora</button></p>
+    <form id="importar" method="post">
+      <label>Arquivo CSV <input type="file" name="arquivo" accept=".csv,.txt" required></label>
+      <label>Data da posição <input type="date" name="data_base" required></label>
+      <p id="importar-recado" class="recado" role="status"></p>
+      <div class="acoes">
+        <button class="principal">Importar</button>
+        <button type="button" id="importar-cancelar">Cancelar</button>
+      </div>
+    </form>
   </dialog>
   <div id="dica" class="dica" hidden></div>
 </body>

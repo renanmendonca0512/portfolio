@@ -147,3 +147,12 @@ pre { overflow: auto; max-height: 65vh; margin: .7rem 0 0; padding: 1rem; backgr
   .lado-a-lado { grid-template-columns: minmax(0, 1fr); }
   .topo, main { padding-inline: 1rem; }
 }
+
+#importar { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-top: 1rem; }
+#importar label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+#modelo { color: inherit; }
+#janela-importar { width: min(36rem, calc(100vw - 2rem)); }
+#janela-importar > p { margin-top: .6rem; }
+.recado { white-space: pre-line; margin: 0; max-height: 40vh; overflow-y: auto; }
+.recado:empty { display: none; }
+.acoes { display: flex; gap: .6rem; }

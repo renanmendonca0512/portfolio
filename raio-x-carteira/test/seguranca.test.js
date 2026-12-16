@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { abrirBanco } from '../src/banco.js';
 import { criarApp } from '../src/app.js';
 import { paraCsv } from '../src/csv.js';
 import { popular } from '../src/popular.js';
+import { bancoDeTeste } from './apoio.js';
 
 let banco, servidor, url;
 const SENHA = 'senha-de-teste';
 
 before(async () => {
-  banco = await abrirBanco();
+  banco = await bancoDeTeste();
   await popular(banco, { senha: SENHA });
   servidor = criarApp(banco, { tentativasDeLogin: 4 }).listen(0);
   await new Promise((pronto) => servidor.once('listening', pronto));
@@ -117,6 +117,29 @@ test('corpo quebrado devolve 400 sem detalhes internos', async () => {
 test('fórmula em texto não chega viva ao Excel', () => {
   const csv = paraCsv([{ nome: '=HYPERLINK("http://x")', valor: 1.5 }], ['nome', 'valor']);
   assert.ok(csv.includes(`"'=HYPERLINK(""http://x"")";1,5`));
+});
+
+test('só a diretoria importa, e com uma linha errada nada muda', async () => {
+  const titulos = 'contrato;consultor;unidade;segmento;credito;vendida_em;cancelada_em';
+  const boa = { texto: `${titulos}\nX-1;Ana;Norte;Auto;80.000,00;10/01/2026;\nX-2;Ana;Nova;auto;90000;11/01/2026;01/03/2026`, data_base: '2026-06-30' };
+  const gestor = await cookieDe('norte@exemplo.test');
+  const diretoria = await cookieDe('diretoria@exemplo.test');
+  const resumo = async (cookie) => (await (await pegar('/api/indicadores/resumo', cookie)).json())[0];
+  const antes = await resumo(diretoria);
+
+  assert.equal((await postar('/api/carteira', boa)).status, 401);
+  assert.equal((await postar('/api/carteira', boa, { Cookie: gestor })).status, 403);
+  const ruim = await postar('/api/carteira', { ...boa, texto: `${boa.texto}\nX-1;Ana;Norte;barco;0;31/02/2026;` }, { Cookie: diretoria });
+  assert.equal(ruim.status, 400);
+  assert.match((await ruim.json()).erro, /Linha 4: .*X-1 aparece mais de uma vez.*barco/);
+  assert.deepEqual(await resumo(diretoria), antes);
+
+  assert.deepEqual(await (await postar('/api/carteira', boa, { Cookie: diretoria })).json(), { cotas: 2, parcelas: 0 });
+  assert.equal((await resumo(diretoria)).vendidas, 2);
+  // O gestor do Norte continua preso à unidade dele, que manteve o mesmo número.
+  assert.equal((await resumo(gestor)).vendidas, 1);
+  const eu = await (await pegar('/api/eu', gestor)).json();
+  assert.deepEqual([eu.data_base, eu.ficticia, eu.unidades.map((u) => u.nome)], ['2026-06-30', false, ['Norte']]);
 });
 
 // Por último, porque esgota as tentativas deste endereço.
