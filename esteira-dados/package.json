@@ -8,7 +8,7 @@
   "scripts": {
     "esteira": "node --env-file-if-exists=.env src/cli.js",
     "demonstracao": "node scripts/demonstracao.js",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

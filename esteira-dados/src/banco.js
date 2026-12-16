@@ -1,11 +1,15 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+// Dois processos abrindo juntos num banco novo tentariam criar as mesmas tabelas, e um deles
+// cairia. A trava vale até o fim do script e faz o segundo esperar o primeiro.
+const UM_POR_VEZ = 'select pg_advisory_xact_lock(7301);';
+
 // Com `url`, conecta num servidor PostgreSQL. Sem ela, usa o PGlite (o mesmo
 // PostgreSQL rodando dentro do Node), em `pasta` ou só na memória.
 export async function abrirBanco({ url, pasta } = {}) {
   const banco = url ? await conectarServidor(url) : await abrirEmbutido(pasta);
-  await banco.executar(await readFile(new URL('../sql/tabelas.sql', import.meta.url), 'utf8'));
+  await banco.executar(`${UM_POR_VEZ}\n${await readFile(new URL('../sql/tabelas.sql', import.meta.url), 'utf8')}`);
   return banco;
 }
 

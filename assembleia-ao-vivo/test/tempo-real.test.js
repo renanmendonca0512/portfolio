@@ -3,8 +3,8 @@ import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { criarApp } from '../src/app.js';
 import { identificar } from '../src/assembleia.js';
-import { abrirBanco } from '../src/banco.js';
 import { abrirSalas } from '../src/salas.js';
+import { bancoDeTeste } from './apoio.js';
 
 // No lugar do drand: falha na primeira vez, como se a internet tivesse caído.
 const PUBLICO = 'b'.repeat(64);
@@ -18,7 +18,7 @@ const adiantar = (id) => banco.consultar(
 
 let banco, servidor, salas, endereco;
 before(async () => {
-  banco = await abrirBanco();
+  banco = await bancoDeTeste();
   servidor = criarApp(banco, { criacoesPorHora: 12 }).listen(0);
   await new Promise((pronto) => servidor.once('listening', pronto));
   endereco = `localhost:${servidor.address().port}`;

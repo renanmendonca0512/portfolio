@@ -1,0 +1,77 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# O fluxo só lê o código. Não publica nem altera nada.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: ${{ matrix.projeto }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        projeto:
+          - alerta-cancelamento
+          - assembleia-ao-vivo
+          - confere-planilha
+          - esteira-dados
+          - fila-justa
+          - lance-certo
+          - mini-sql
+          - planilha-viva
+          - raio-x-carteira
+          - trilha-consultor
+    defaults:
+      run:
+        working-directory: ${{ matrix.projeto }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Instalar dependências
+        run: if [ -f package-lock.json ]; then npm ci --ignore-scripts; fi
+      - run: npm test
+
+  # Os mesmos testes num servidor PostgreSQL, mais os de disputa entre processos, que o banco
+  # embutido não permite porque tem uma conexão só.
+  postgresql:
+    name: ${{ matrix.projeto }} no PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        projeto: [assembleia-ao-vivo, esteira-dados, raio-x-carteira]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: teste
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      BANCO_DE_TESTE: postgres://postgres:teste@localhost:5432/postgres
+    defaults:
+      run:
+        working-directory: ${{ matrix.projeto }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm test

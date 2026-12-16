@@ -3,17 +3,17 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
-import { abrirBanco } from '../src/banco.js';
 import { comparar } from '../src/conferencia.js';
 import { dividir, importar, listarRejeitadas, trabalhar } from '../src/esteira.js';
 import { gerarCsv } from '../src/exemplo.js';
+import { bancoDeTeste } from './apoio.js';
 
 const CABECALHO = 'contrato;cliente;segmento;credito;data_venda;situacao;atualizado_em\n';
 let banco, pasta, quantos = 0;
 
 before(async () => {
   pasta = await mkdtemp(join(tmpdir(), 'esteira-teste-'));
-  banco = await abrirBanco();
+  banco = await bancoDeTeste();
 }, { timeout: 180_000 });
 after(async () => {
   await banco.fechar();

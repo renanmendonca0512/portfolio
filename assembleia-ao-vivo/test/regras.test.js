@@ -3,11 +3,11 @@ import { after, before, test } from 'node:test';
 import {
   ErroDeRegra, abrirLances, criarAssembleia, darLance, encerrar, fecharLances, identificar, lerSituacao, simularLances, visaoDe,
 } from '../src/assembleia.js';
-import { abrirBanco } from '../src/banco.js';
 import { horaDaRodada } from '../public/sorteio.js';
+import { bancoDeTeste } from './apoio.js';
 
 let banco;
-before(async () => { banco = await abrirBanco(); }, { timeout: 180_000 });
+before(async () => { banco = await bancoDeTeste(); }, { timeout: 180_000 });
 after(() => banco.fechar());
 
 async function nova(cotas = 5, { aberta = true } = {}) {
