@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Treinamentos curtos com quiz para quem vende consórcio, e o efeito deles nas vendas.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-wpedmYihm4Q6btoA0S1e/C1HsZA4Xd7aATI6A2XNEIM='; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Trilha do Consultor</title>
+  <link rel="stylesheet" href="public/estilo.css">
+  <link rel="stylesheet" href="../navegador/pagina.css">
+  <!-- Se este mapa mudar, o hash dele na política de segurança, acima, também muda. -->
+  <script type="importmap">
+    { "imports": {
+      "express": "../navegador/express.js",
+      "express-rate-limit": "../navegador/protecao.js",
+      "helmet": "../navegador/protecao.js",
+      "node:crypto": "../navegador/node.js",
+      "node:fs": "../navegador/node.js",
+      "node:path": "../navegador/node.js",
+      "node:sqlite": "../navegador/node.js",
+      "node:url": "../navegador/node.js",
+      "node:util": "../navegador/node.js"
+    } }
+  </script>
+  <script type="module" src="online/entrada.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Trilha do Consultor</h1>
+    <p id="abrindo" role="status">Abrindo o banco de dados dentro do seu navegador...</p>
+    <noscript>Esta página precisa de JavaScript.</noscript>
+  </main>
+</body>
+</html>

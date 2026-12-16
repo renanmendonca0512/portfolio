@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, irParaEntrada } from './api.js';
 import { el, janela } from './elementos.js';
 import { telaConsultor } from './telas/consultor.js';
 import { telaGestor } from './telas/gestor.js';
@@ -10,7 +10,7 @@ const aviso = document.querySelector('#aviso');
 
 document.querySelector('#sair').onclick = async () => {
   await api('sair', { metodo: 'POST' }).catch(() => {});
-  location.replace('/entrar.html');
+  irParaEntrada();
 };
 
 const eu = await api('eu');

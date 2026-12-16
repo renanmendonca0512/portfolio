@@ -1,0 +1,13 @@
+{
+  "name": "navegador",
+  "version": "1.0.0",
+  "description": "Peças que rodam no navegador o mesmo código do servidor, para as versões online.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node servir.js",
+    "test": "node --test"
+  },
+  "devDependencies": { "express": "^5.3.0" }
+}

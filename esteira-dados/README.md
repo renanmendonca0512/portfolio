@@ -5,6 +5,8 @@ parou, sem perder nem duplicar nenhuma linha**. O que está errado na planilha �
 
 Roda no terminal, com Node.js e SQL direto. Os dados de exemplo são fictícios.
 
+**[Ver uma execução gravada](https://renanmendonca0512.github.io/portfolio/esteira-dados/)**
+
 ## Como rodar
 
 Precisa do Node.js 22 ou mais novo. O PostgreSQL não precisa estar instalado.

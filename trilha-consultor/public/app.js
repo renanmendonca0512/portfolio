@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, irParaEntrada } from './api.js';
 import { el, janela } from './elementos.js';
 import { telaEditar, telaEdicao } from './telas/edicao.js';
 import { telaEquipe } from './telas/equipe.js';
@@ -28,7 +28,7 @@ document.querySelector('#quem').textContent = [eu.nome, eu.unidade].filter(Boole
 document.querySelector('#menu').append(...itens.map((r) => el('a', { href: r.href }, r.menu)));
 document.querySelector('#sair').addEventListener('click', async () => {
   await api('sair', { metodo: 'POST' });
-  location.replace('/entrar.html');
+  irParaEntrada();
 });
 
 const botaoSenha = document.querySelector('#senha');

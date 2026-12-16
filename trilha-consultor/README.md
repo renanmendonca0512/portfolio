@@ -5,6 +5,9 @@ se o treinamento **mudou as vendas de verdade**. Node.js, SQLite e JavaScript pu
 
 Pessoas, vendas e resultados são fictícios e gerados pelo próprio projeto.
 
+**[Abrir a versão online](https://renanmendonca0512.github.io/portfolio/trilha-consultor/)**: o mesmo código do servidor roda dentro do navegador, com um banco só seu, que some ao
+fechar a aba. Nela, a criptografia das senhas é mais leve e não há limite de tentativas, porque não há outra pessoa usando.
+
 ## Como rodar
 
 Precisa do Node.js 22.13 ou mais novo. O SQLite já vem com ele.
@@ -94,6 +97,7 @@ Em produção, use HTTPS e `NODE_ENV=production`.
 ```
 sql/       tabelas e análises
 src/       regras, API e dados fictícios
+online/    versão para o navegador (usa a pasta navegador, na raiz)
 public/    telas
 test/      regras do treinamento e acesso por perfil
 ```

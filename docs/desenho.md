@@ -21,15 +21,14 @@ SQL e as definições dos indicadores precisam estar à vista.
 | 1 | Raio-X da Carteira: em que mês as cotas cancelam | `raio-x-carteira` | PostgreSQL |
 | 2 | Mini SQL: interpretador de SQL sobre CSV | `mini-sql` | - |
 | 3 | Trilha do Consultor: treinamentos, quizzes e resultado | `trilha-consultor` | SQLite |
-| 4 | Assembleia ao Vivo: lances em tempo real | `assembleia-ao-vivo` | PostgreSQL |
-| 5 | Alerta de Cancelamento: regressão logística sem bibliotecas | `alerta-cancelamento` | - |
-| 6 | Esteira de Dados: importação que retoma de onde parou | `esteira-dados` | PostgreSQL |
-| 7 | Fila Justa: distribuição de leads por regra | `fila-justa` | SQLite |
-| 8 | Planilha Viva: fórmulas e grafo de dependências | `planilha-viva` | - |
-| 9 | Confere Planilha: limpeza de dados no navegador | `confere-planilha` | - |
-| 10 | Lance Certo: simulador de consórcio | `lance-certo` | - |
+| 4 | Alerta de Cancelamento: regressão logística sem bibliotecas | `alerta-cancelamento` | - |
+| 5 | Esteira de Dados: importação que retoma de onde parou | `esteira-dados` | PostgreSQL |
+| 6 | Fila Justa: distribuição de leads por regra | `fila-justa` | SQLite |
+| 7 | Planilha Viva: fórmulas e grafo de dependências | `planilha-viva` | - |
+| 8 | Confere Planilha: limpeza de dados no navegador | `confere-planilha` | - |
+| 9 | Lance Certo: simulador de consórcio | `lance-certo` | - |
 
-Na página inicial, quatro em destaque: Raio-X, Mini SQL, Esteira de Dados e Assembleia ao Vivo.
+Na página inicial, quatro em destaque: Raio-X, Trilha do Consultor, Mini SQL e Esteira de Dados.
 
 ## Decisões e alternativas
 
@@ -39,3 +38,7 @@ Na página inicial, quatro em destaque: Raio-X, Mini SQL, Esteira de Dados e Ass
   compilado para rodar dentro do Node. Com `DATABASE_URL`, usam um servidor. O SQL é o mesmo.
   Alternativas descartadas: exigir Docker (atrapalha quem só quer ver funcionando) e usar SQLite em
   tudo (perderia recursos que as análises usam).
+- **Versão online sem servidor.** O GitHub Pages só entrega arquivos. Para a Trilha e a Fila Justa abrirem pelo
+  link, o código do servidor roda na própria página: um mapa de importação troca o Express e as partes do Node
+  pelas da pasta `navegador`, e o banco é o SQLite em WebAssembly. Alternativas descartadas: hospedar os
+  servidores, que exigiria manutenção, e escrever uma segunda versão das regras, que ficaria diferente da primeira.

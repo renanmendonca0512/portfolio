@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Importa planilhas grandes para o PostgreSQL e continua de onde parou.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Esteira de Dados</title>
+  <link rel="stylesheet" href="pagina/estilo.css">
+</head>
+<body>
+  <main>
+    <h1>Esteira de Dados</h1>
+    <p class="chamada">Importa planilhas grandes para o PostgreSQL. Se o processo cair no meio, continua de onde parou, sem perder nem repetir linha.</p>
+    <p class="apoio">Este projeto roda no terminal, então aqui está uma execução gravada, com dados fictícios. <a href="https://github.com/renanmendonca0512/portfolio/tree/main/esteira-dados">Código e como rodar</a></p>
+
+    <h2>A demonstração derruba o processo duas vezes</h2>
+    <p>Um arquivo de 20 mil linhas, com defeitos plantados, é dividido em 80 lotes. O processo é encerrado à força no meio da importação, sem chance de terminar o que fazia. No fim, o banco é comparado com o resultado esperado.</p>
+    <pre>&gt; npm run demonstracao
+
+  2,8 s  Arquivo com 20000 linhas: 403 com defeito e 2061 repetindo um contrato.
+
+  2,8 s  Importando, para derrubar no 15º lote...
+ 45,1 s    processo derrubado depois de gravar 15 lotes.
+ 45,1 s  Importando, para derrubar no 25º lote...
+ 61,7 s    processo derrubado depois de gravar 25 lotes.
+ 61,7 s  Importando até o fim...
+ 76,5 s    mais 40 lotes gravados.
+
+ 83,7 s  Esperado: 17536 contratos e 403 linhas rejeitadas.
+ 83,7 s  Confere, valor por valor. Nada se perdeu e nada duplicou.</pre>
+    <p class="apoio">Gravada em 16/12/2026, num notebook simples. O tempo é contado desde o início. São 15 + 25 + 40 = 80 lotes: nenhum lote já gravado foi refeito.</p>
+
+    <h2>O que está errado sai separado, com o motivo</h2>
+    <p>Uma linha ruim não impede as outras de entrar. Ela vai para um arquivo, para alguém corrigir e enviar de novo.</p>
+    <div class="rolagem">
+      <table>
+        <thead><tr><th scope="col">Linha</th><th scope="col">Motivo</th><th scope="col">Contrato</th><th scope="col">Cliente</th><th scope="col">Segmento</th><th scope="col">Crédito</th><th scope="col">Venda</th></tr></thead>
+        <tbody>
+          <tr><td>50</td><td>contrato deve ter de 6 a 12 números</td><td>12</td><td>Íris Magalhães</td><td>Imóvel</td><td>160.249,43</td><td>12/04/2026</td></tr>
+          <tr><td>55</td><td>data da venda inválida</td><td>700052</td><td>Célia Simões</td><td>Auto</td><td>256.878,61</td><td>31/02/2025</td></tr>
+          <tr><td>231</td><td>segmento desconhecido</td><td>700224</td><td>Graça Conceição</td><td>barco</td><td>532.977,85</td><td>29/05/2025</td></tr>
+          <tr><td>381</td><td>crédito fora do formato 150.000,00</td><td>700362</td><td>Davi Araújo</td><td>Serviços</td><td>150000.00</td><td>08/04/2026</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Como vários processos dividem o trabalho</h2>
+    <p>Cada um reserva um lote por vez com esta consulta. A reserva tem prazo: se quem a fez cair, o lote volta para a fila.</p>
+    <pre>-- Pega um lote livre. &quot;skip locked&quot; faz cada trabalhador pular o que outro está pegando
+-- neste instante, em vez de esperar por ele.
+--
+-- Lote reservado com prazo vencido volta para a disputa: quem o segurava caiu.
+update lotes
+   set situacao = &#x27;reservado&#x27;,
+       reserva = gen_random_uuid(),
+       tentativas = tentativas + 1,
+       livre_em = clock_timestamp() + make_interval(secs =&gt; $2)
+ where (arquivo_id, numero) = (
+         select arquivo_id, numero
+           from lotes
+          where arquivo_id = $1
+            and situacao in (&#x27;pendente&#x27;, &#x27;reservado&#x27;)
+            and livre_em &lt;= clock_timestamp()
+          order by numero
+          limit 1
+            for update skip locked)
+returning numero, reserva, tentativas, conteudo</pre>
+    <p>Os contratos, as linhas rejeitadas e a marca de lote pronto são gravados na mesma transação. Ou entra tudo, ou nada.</p>
+  </main>
+</body>
+</html>

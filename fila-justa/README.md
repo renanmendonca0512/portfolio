@@ -5,6 +5,9 @@ registrada com o motivo**: por que foi para aquela pessoa e por que não foi par
 
 Node.js, SQLite e JavaScript puro na tela. Pessoas e leads são fictícios.
 
+**[Abrir a versão online](https://renanmendonca0512.github.io/portfolio/fila-justa/)**: o mesmo código do servidor roda dentro do navegador, com um banco só seu, que some ao
+fechar a aba. Nela, a criptografia das senhas é mais leve e não há limite de tentativas, porque não há outra pessoa usando.
+
 ## Como rodar
 
 Precisa do Node.js 22.13 ou mais novo. O SQLite já vem com ele.
@@ -55,7 +58,7 @@ X-Assinatura: t=<segundos desde 1970>,v1=<HMAC-SHA256 de "t.corpo", em hexadecim
 ```
 
 O `codigo` identifica o lead para quem envia. Se o envio for repetido, o mesmo lead não entra duas vezes, e a resposta diz
-`"repetido": true`. Há um exemplo pronto em `scripts/simular.js`.
+`"repetido": true`. Há um exemplo pronto em `src/exemplo.js`.
 
 ## Pessoas e dados
 
@@ -90,6 +93,7 @@ O `codigo` identifica o lead para quem envia. Se o envio for repetido, o mesmo l
 ```
 sql/       tabelas e a foto da equipe usada na decisão
 src/       regra, fila, equipe, webhook e acesso
+online/    versão para o navegador (usa a pasta navegador, na raiz)
 public/    telas do gestor e do consultor
 scripts/   equipe fictícia e envio de leads
 test/      regra da fila e acesso

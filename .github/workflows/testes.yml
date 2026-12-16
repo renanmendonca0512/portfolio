@@ -19,12 +19,12 @@ jobs:
       matrix:
         projeto:
           - alerta-cancelamento
-          - assembleia-ao-vivo
           - confere-planilha
           - esteira-dados
           - fila-justa
           - lance-certo
           - mini-sql
+          - navegador
           - planilha-viva
           - raio-x-carteira
           - trilha-consultor
@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        projeto: [assembleia-ao-vivo, esteira-dados, raio-x-carteira]
+        projeto: [esteira-dados, raio-x-carteira]
     services:
       postgres:
         image: postgres:17

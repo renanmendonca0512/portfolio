@@ -1,0 +1,7 @@
+.demonstracao { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.5rem; padding: .6rem 1.5rem; background: var(--fundo-2); border-bottom: 1px solid var(--linha); font-size: .93rem; }
+.demonstracao div { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.demonstracao button { padding: .2rem .65rem; }
+.outra-conta { margin-top: 1.5rem; }
+.outra-conta summary { width: fit-content; cursor: pointer; }
+.outra-conta form { display: grid; gap: .8rem; max-width: 22rem; margin-top: .8rem; }
+.outra-conta input { display: block; width: 100%; }

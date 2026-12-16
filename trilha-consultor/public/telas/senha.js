@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, irParaEntrada } from '../api.js';
 import { botao, campo, el } from '../elementos.js';
 
 // Usada em dois lugares: numa janela, por escolha, e na página inteira, quando a senha é provisória.
@@ -22,7 +22,7 @@ export function formularioDeSenha({ cancelar } = {}) {
     enviar.disabled = true;
     try {
       await api('senha', { metodo: 'POST', corpo: { atual, nova } });
-      location.replace('/entrar.html?senha=trocada');
+      irParaEntrada('senha=trocada');
     } catch (falha) {
       erro.textContent = falha.message;
       enviar.disabled = false;

@@ -103,7 +103,7 @@ export function telaGestor(agir) {
               no.setAttribute('aria-pressed', l.id === escolhido);
               return el('li', {}, no);
             }))
-            : el('p', { className: 'apoio' }, 'Nenhum lead ainda. Rode "npm run simular" para enviar alguns.')),
+            : el('p', { className: 'apoio' }, 'Nenhum lead ainda. Os que chegarem aparecem aqui.')),
         detalhe));
     if (escolhido) abrir(escolhido).catch(() => {});
     else detalhe.replaceChildren(el('p', { className: 'apoio' }, 'Escolha um lead para ver por que ele foi para cada pessoa.'));
