@@ -42,9 +42,13 @@ function extremo(ganha) {
   };
 }
 
-// A contagem começa em 1, como em todo banco.
+// A contagem começa em 1, como em todo banco. Como no SQLite, início negativo conta do fim, e
+// tamanho negativo pega o que vem antes do início.
 function recortar(texto, inicio, tamanho = Infinity) {
-  return [...texto].slice(Math.max(inicio - 1, 0), Math.max(inicio - 1 + tamanho, 0)).join('');
+  const letras = [...texto];
+  const de = inicio > 0 ? inicio - 1 : inicio < 0 ? letras.length + inicio : -1;
+  const ate = de + tamanho;
+  return letras.slice(Math.max(Math.min(de, ate), 0), Math.max(de, ate, 0)).join('');
 }
 
 // Arredonda pela escrita decimal: Math.round(1.005 * 100) / 100 daria 1, e não 1.01.

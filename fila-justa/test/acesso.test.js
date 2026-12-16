@@ -111,9 +111,10 @@ test('cada perfil só acessa o que é seu', async () => {
 });
 
 test('nome e telefone só aparecem para quem aceitou', async () => {
+  db.gravar("update consultores set ativo = 0 where email = 'davi@exemplo.test'"); // em horário comercial, o lead poderia ir para ele
   const { id } = await (await enviar(umLead({ nome: 'Segredo Silva', telefone: '11900000999' }))).json();
   const dele = async (perfil) => (await (await pedir('GET', '/api/meus-leads', perfil)).json()).find((l) => l.id === id);
-  const antes = await dele('bento'); // único ativo que sempre atende serviços
+  const antes = await dele('bento'); // agora o único ativo que atende serviços
   assert.equal(antes.situacao, 'oferecido');
   assert.equal(antes.nome, null);
   assert.equal(antes.telefone, null);

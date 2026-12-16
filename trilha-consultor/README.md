@@ -40,12 +40,20 @@ Os dados fictícios foram montados para mostrar isso. Em vendas por pessoa, em 6
 
 | Trilha | Fizeram | Não fizeram | Diferença | Margem |
 |---|---|---|---|---|
-| Consórcio do começo | +0,8 | +1,6 | −0,8 | ±2,0 |
-| Lance sem promessa | +5,1 | +1,7 | **+3,4** | ±2,3 |
+| Consórcio do começo | +0,8 | +1,6 | −0,8 | ±2,1 |
+| Lance sem promessa | +5,1 | +1,7 | **+3,4** | ±2,4 |
 
 No antes e depois simples, as duas pareceriam funcionar. Só a segunda passa da margem de erro.
 
-A consulta está em `sql/resultado.sql`, e a margem (Welch, 95%), em `src/analise.js`.
+As pessoas terminam em datas diferentes. Por isso, a conta é feita separadamente em cada janela de datas, e só
+depois se tira a média. Misturar as janelas faria uma virada do mercado parecer efeito do curso. Como a mesma pessoa pode
+servir de comparação em várias janelas, a margem de 95% é medida tirando uma pessoa por vez e refazendo a conta
+(*jackknife*).
+
+Para conferir, o teste em `test/regras.test.js` cria 300 equipes em que o curso não faz nada. A conta acusa efeito
+em 5% delas, que é o erro esperado de uma margem de 95%.
+
+A consulta está em `sql/resultado.sql`, e a conta, em `src/analise.js`.
 
 Quem entrou ou saiu da empresa no meio do período fica fora da comparação: os dias sem vendas dessa pessoa não são dias
 fracos.
@@ -87,7 +95,7 @@ Em produção, use HTTPS e `NODE_ENV=production`.
 ## Limites conhecidos
 
 - O primeiro admin é criado só pelo script.
-- As vendas são contadas, e não somadas em reais.
+- As vendas são contadas, e não somadas em reais. Uma venda cancelada depois continua na conta.
 - A aula é só texto, sem vídeo nem anexo.
 - O conteúdo é geral. Antes de usar com uma equipe real, ele precisa ser revisto conforme o contrato e o
   regulamento da administradora.

@@ -57,6 +57,14 @@ test('reconhece UTF-8 e o Windows-1252 do Excel, mesmo com letra cortada ao meio
   assert.equal((await examinar(grande)).codificacao, 'utf-8');
 });
 
+test('data no futuro é recusada, e a de hoje vale', () => {
+  const linha = (venda, atualizado) => ({ linha: 2, campos: ['700001', 'Célia', 'auto', '1.000,00', venda, 'ativa', atualizado] });
+  const hoje = '2026-12-16';
+  assert.equal(validar(linha('16/12/2026', '16/12/2026'), hoje).registro.atualizado_em, hoje);
+  assert.equal(validar(linha('01/02/2026', '01/02/2062'), hoje).motivo, 'data de atualização no futuro');
+  assert.equal(validar(linha('17/12/2026', '17/12/2026'), hoje).motivo, 'data da venda no futuro; data de atualização no futuro');
+});
+
 test('cabeçalho em qualquer ordem, com acento e colunas a mais', () => {
   const { largura, posicoes } = lerCabecalho(['Obs', 'Situação', 'CONTRATO', 'cliente', 'segmento', 'Crédito', 'Data venda', 'atualizado em']);
   assert.equal(largura, 8);

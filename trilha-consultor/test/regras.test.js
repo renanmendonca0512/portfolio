@@ -140,16 +140,57 @@ test('antes e depois usa as mesmas datas para os dois grupos', () => {
   assert.equal(r.conclusao, 'poucas_pessoas');
 });
 
-test('se os dois grupos crescem igual, o curso não leva o mérito', () => {
-  const grupo = (variacoes) => variacoes.map((v) => ({ antes: 5, depois: 5 + v }));
-  const subiram = [1, 2, 3, 1, 2, 3, 1, 2, 3, 2];
-  const igual = comparar(grupo(subiram), grupo(subiram));
-  assert.equal(igual.diferenca, 0);
-  assert.equal(igual.conclusao, 'incerto');
-  const melhor = comparar(grupo(subiram.map((v) => v + 4)), grupo(subiram));
-  assert.equal(melhor.conclusao, 'melhorou');
-  // Welch com 18 graus de liberdade: t = 2,101. Variância 6/9 nos dois grupos.
-  assert.ok(Math.abs(melhor.margem - 2.101 * Math.sqrt((2 * (6 / 9)) / 10)) < 0.001);
+// Uma equipe inventada, sem efeito nenhum do curso a não ser `efeito`. As vendas de todos
+// crescem com o mês, cada pessoa tem o seu ritmo, e cada uma conclui num mês diferente ou nunca.
+function equipeInventada(sorteio, { efeito = 0, crescimento = (mes) => mes } = {}) {
+  const pessoas = Array.from({ length: 45 }, (_, id) => ({
+    id, ritmo: 4 + sorteio() * 4, conclui: sorteio() < 0.6 ? 2 + Math.floor(sorteio() * 8) : null,
+    vendas: Array.from({ length: 12 }, () => sorteio() * 6),
+  }));
+  const vendeu = (p, mes) => p.ritmo + crescimento(mes) + p.vendas[mes] + (p.conclui !== null && mes >= p.conclui ? efeito : 0);
+  return pessoas.filter((p) => p.conclui !== null).flatMap((dono) => pessoas
+    .filter((p) => p === dono || p.conclui === null || p.conclui > dono.conclui)
+    .map((p) => ({ janela: dono.id, pessoa: p.id, fez: Number(p === dono), antes: vendeu(p, dono.conclui - 1), depois: vendeu(p, dono.conclui) })));
+}
+function sortear(semente) {
+  return () => {
+    semente = (Math.imul(semente, 1664525) + 1013904223) >>> 0;
+    return semente / 2 ** 32;
+  };
+}
+
+test('mercado que muda de repente não vira mérito do curso', () => {
+  // Vinte concluem em abril, vinte em setembro, vinte nunca. As vendas de todos dobram em 15/09.
+  const linhas = [];
+  for (const [inicio, antes, depois] of [[0, 3, 3], [20, 3, 6]]) {
+    for (let dono = inicio; dono < inicio + 20; dono++) {
+      for (let p = inicio + 20; p < 60; p++) linhas.push({ janela: dono, pessoa: p, fez: 0, antes, depois });
+      linhas.push({ janela: dono, pessoa: dono, fez: 1, antes, depois });
+    }
+  }
+  const r = comparar(linhas);
+  assert.deepEqual([r.diferenca, r.conclusao], [0, 'incerto']);
+  assert.deepEqual([r.fizeram.pessoas, r.outros.pessoas], [40, 40]);
+  assert.equal(r.fizeram.variacao, r.outros.variacao);
+});
+
+test('sem efeito, quase nunca acusa; com efeito, encontra o tamanho certo', () => {
+  const vezes = 300;
+  const salto = (mes) => (mes >= 6 ? 5 : 0);
+  const rodar = (opcoes) => Array.from({ length: vezes }, (_, i) => comparar(equipeInventada(sortear(i + 1), opcoes)));
+  const acusou = rodar({ crescimento: salto }).filter((r) => r.conclusao !== 'incerto').length / vezes;
+  assert.ok(acusou < 0.08, `acusou efeito em ${(acusou * 100).toFixed(1)}% das equipes em que ele não existe`);
+
+  const com = rodar({ crescimento: salto, efeito: 3 });
+  assert.ok(com.filter((r) => r.conclusao === 'melhorou').length / vezes > 0.9);
+  const cobriu = com.filter((r) => Math.abs(r.diferenca - 3) <= r.margem).length / vezes;
+  assert.ok(cobriu > 0.92 && cobriu < 0.99, `a margem de 95% conteve o valor certo em ${(cobriu * 100).toFixed(1)}%`);
+});
+
+test('janela sem ninguém para comparar fica de fora', () => {
+  const linhas = [{ janela: 1, pessoa: 1, fez: 1, antes: 0, depois: 100 }];
+  assert.deepEqual([comparar(linhas).fizeram.pessoas, comparar(linhas).conclusao], [0, 'poucas_pessoas']);
+  assert.equal(comparar([]).conclusao, 'poucas_pessoas');
 });
 
 const DIA = new Date('2026-12-15T15:00:00Z');

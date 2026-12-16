@@ -27,8 +27,9 @@ const consultor = (nome, mudancas = {}) => {
     nome, `${nome}@exemplo.test`, c.perfil, c.ativo, c.limite, JSON.stringify(c.segmentos), JSON.stringify(c.dias), c.entra, c.sai,
   );
 };
+// Cada lead é de um cliente diferente, a não ser que o teste diga o telefone.
 const lead = (mudancas = {}) => fila.receber({
-  codigo: `c${++recebidos}`, conteudoHash: 'h', nome: 'Cliente', telefone: '11900000000', segmento: 'auto', origem: 'Site', ...mudancas,
+  codigo: `c${++recebidos}`, conteudoHash: 'h', nome: 'Cliente', telefone: `118${String(recebidos).padStart(8, '0')}`, segmento: 'auto', origem: 'Site', ...mudancas,
 }).id;
 const ver = (id) => db.um('select situacao, consultor_id as com, responder_ate from leads where id = ?', id);
 const ultima = (id) => historico(db, id).decisoes.at(-1);
@@ -191,6 +192,30 @@ test('cliente que volta vai para quem já o atendeu, se puder receber', () => {
   assert.equal(ver(lead({ telefone: '11900000001' })).com, bia); // ana chegou ao limite
   passarMinutos(5);
   assert.equal(ver(deVolta).com, bia); // não respondeu: a preferência não prende o lead
+});
+
+test('dois pedidos seguidos do mesmo cliente vão para a mesma pessoa', () => {
+  const ana = consultor('ana');
+  consultor('bia');
+  const telefone = '11900000001';
+  assert.equal(ver(lead({ telefone })).com, ana);
+  assert.equal(ver(lead({ telefone })).com, ana); // sem esta regra, iria para a bia
+});
+
+test('perto do fim do expediente, só recebe quem tem tempo de responder', () => {
+  relogio = Date.parse('2026-12-16T20:55:00Z'); // 17h55: dá para responder até as 18h
+  const ana = consultor('ana');
+  assert.equal(ver(lead()).com, ana);
+  relogio += 3 * 60_000;
+  const tarde = lead();
+  assert.equal(ver(tarde).situacao, 'aguardando');
+  assert.deepEqual(ultima(tarde).avaliacao[0].motivos, ['o expediente acaba antes do prazo (18:00)']);
+  relogio = Date.parse('2026-12-17T12:00:00Z'); // 9h do dia seguinte
+  fila.distribuir();
+  assert.equal(ver(tarde).com, ana);
+  const bia = consultor('bia', { entra: '00:00', sai: '23:59' });
+  relogio = Date.parse('2026-12-18T02:57:00Z'); // 23h57: quem atende o dia inteiro continua recebendo
+  assert.equal(ver(lead()).com, bia);
 });
 
 test('apagar os dados alcança todos os leads do telefone e mantém as contas', () => {

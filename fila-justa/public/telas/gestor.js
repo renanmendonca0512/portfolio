@@ -51,7 +51,7 @@ export function telaGestor(agir) {
           el('td', {}, c.posicao ? `${c.posicao}º` : '-'),
           el('td', {}, c.nome),
           el('td', {}, `${c.abertos + 1} de ${c.limite}, ${Math.round(((c.abertos + 1) / c.limite) * 100)}%`),
-          el('td', {}, c.motivos.join('; ') || [c.conhece && 'já atendeu este cliente', c.sem_resposta && 'não respondeu 1 vez'].filter(Boolean).join('; ') || 'disponível')))))));
+          el('td', {}, c.motivos.join('; ') || [c.conhece && 'já tem ou teve este cliente', c.sem_resposta && 'não respondeu 1 vez'].filter(Boolean).join('; ') || 'disponível')))))));
   }
 
   function linhaDaEquipe(c) {

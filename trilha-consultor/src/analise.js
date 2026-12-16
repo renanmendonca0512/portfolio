@@ -22,43 +22,49 @@ export function resultado(db, trilhaId, dias = 60) {
   if (!db.um('select 1 from trilhas where id = ? and publicada_em is not null', trilhaId)) {
     throw new ErroDeRegra('Trilha não encontrada.', 404);
   }
-  const linhas = db.todos(SQL_RESULTADO, { trilha: trilhaId, dias });
-  return { dias, ...comparar(linhas.filter((l) => l.fez), linhas.filter((l) => !l.fez)) };
+  return { dias, ...comparar(db.todos(SQL_RESULTADO, { trilha: trilhaId, dias })) };
 }
 
-// Diferença das diferenças: o quanto quem fez melhorou, menos o quanto quem não
-// fez melhorou no mesmo período. A margem é a de 95% para duas amostras de
-// tamanhos e variâncias diferentes (Welch).
-export function comparar(fizeram, outros) {
-  const grupo = (linhas) => {
-    const variacoes = linhas.map((l) => l.depois - l.antes);
-    return {
-      pessoas: linhas.length,
-      antes: media(linhas.map((l) => l.antes)),
-      depois: media(linhas.map((l) => l.depois)),
-      variacao: media(variacoes),
-      erro2: variancia(variacoes) / linhas.length,
-    };
+// Diferença das diferenças. Cada linha é uma pessoa numa janela: { janela, pessoa, fez, antes, depois }.
+//
+// Dentro de cada janela, o quanto quem fez mudou menos o quanto os outros mudaram nas mesmas
+// datas. O efeito é a média dessas diferenças.
+//
+// A mesma pessoa aparece em várias janelas, então as linhas não são independentes e a margem
+// comum sairia estreita demais. Aqui ela vem de refazer a conta sem cada pessoa, uma por vez
+// (jackknife): se tirar alguém muda muito o resultado, a margem cresce.
+export function comparar(linhas) {
+  const janelas = [...Map.groupBy(linhas, (l) => l.janela).values()]
+    .map((todas) => ({ quem: todas.find((l) => l.fez), outros: todas.filter((l) => !l.fez) }))
+    .filter((j) => j.quem && j.outros.length); // sem ninguém para comparar, a janela não diz nada
+  const pessoas = new Set(janelas.flatMap((j) => j.outros.map((l) => l.pessoa)));
+  const grupo = (quantas, lado) => {
+    const [antes, depois] = ['antes', 'depois'].map((quando) => media(janelas.map((j) => media(lado(j).map((l) => l[quando])))));
+    return { pessoas: quantas, antes, depois, variacao: janelas.length ? depois - antes : null };
   };
-  const a = grupo(fizeram), b = grupo(outros);
-  const semErro = ({ erro2, ...resto }) => resto;
-  const base = { fizeram: semErro(a), outros: semErro(b) };
-  if (Math.min(a.pessoas, b.pessoas) < MINIMO_DE_PESSOAS) return { ...base, conclusao: 'poucas_pessoas' };
+  const fizeram = grupo(janelas.length, (j) => [j.quem]), outros = grupo(pessoas.size, (j) => j.outros);
+  const menor = Math.min(janelas.length, pessoas.size);
+  if (menor < MINIMO_DE_PESSOAS) return { fizeram, outros, conclusao: 'poucas_pessoas' };
 
-  const diferenca = a.variacao - b.variacao;
-  const erro2 = a.erro2 + b.erro2;
-  const liberdade = erro2 ** 2 / (a.erro2 ** 2 / (a.pessoas - 1) + b.erro2 ** 2 / (b.pessoas - 1));
-  const margem = erro2 === 0 ? 0 : t95(liberdade) * Math.sqrt(erro2);
+  const diferenca = efeito(janelas);
+  const todos = [...new Set([...pessoas, ...janelas.map((j) => j.quem.pessoa)])];
+  const semCada = todos.map((pessoa) => efeito(janelas, pessoa));
+  const centro = media(semCada);
+  const erro = Math.sqrt(((todos.length - 1) / todos.length) * semCada.reduce((s, x) => s + (x - centro) ** 2, 0));
+  const margem = t95(menor - 1) * erro;
   const conclusao = diferenca - margem > 0 ? 'melhorou' : diferenca + margem < 0 ? 'piorou' : 'incerto';
-  return { ...base, diferenca, margem, conclusao };
+  return { fizeram, outros, diferenca, margem, conclusao };
+}
+
+function efeito(janelas, fora = null) {
+  const mudou = (l) => l.depois - l.antes;
+  return media(janelas.flatMap(({ quem, outros }) => {
+    const restantes = outros.filter((l) => l.pessoa !== fora);
+    return quem.pessoa === fora || !restantes.length ? [] : [mudou(quem) - media(restantes.map(mudou))];
+  }));
 }
 
 const media = (v) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
-
-function variancia(v) {
-  const m = media(v);
-  return v.reduce((s, x) => s + (x - m) ** 2, 0) / (v.length - 1);
-}
 
 // Valor crítico da t de Student (95%, dois lados), pela expansão de Cornish-Fisher.
 // Com 9 graus de liberdade ou mais, erra menos de 0,001.

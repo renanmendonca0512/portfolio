@@ -30,12 +30,13 @@ anúncio. A senha de demonstração é `fila-demo`.
 
 ## A regra
 
-**Quem pode receber:** está ativo, atende o segmento, está no horário, tem vaga e não recusou este lead.
+**Quem pode receber:** está ativo, atende o segmento, está no horário e com tempo de responder antes de ir embora, tem
+vaga e não recusou este lead.
 
 **Entre esses, quem recebe:**
 
 1. quem ainda não deixou este mesmo lead vencer;
-2. quem já atendeu este telefone, porque conhece o cliente;
+2. quem já atendeu este telefone, ou está com outro pedido dele, para o cliente não falar com duas pessoas;
 3. quem ficaria com a menor carga, contando já com ele: `(leads abertos + 1) ÷ limite`;
 4. quem está há mais tempo sem receber.
 
@@ -83,6 +84,8 @@ O `codigo` identifica o lead para quem envia. Se o envio for repetido, o mesmo l
 
 ## Limites conhecidos
 
+- A carga conta só os leads abertos. Quem encerra rápido recebe mais, e o sistema não sabe se foi eficiência ou descarte. A
+  coluna "Encerrados" mostra quem está fora do padrão; para decidir sozinho, faltaria registrar o resultado da venda.
 - Feriados e férias não são considerados. O gestor pausa a pessoa.
 - Os avisos aparecem só na página aberta. Não há envio por e-mail nem WhatsApp.
 - O gestor é criado só pelo script. A tela cadastra consultores.

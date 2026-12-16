@@ -16,7 +16,7 @@ export function lerCabecalho(campos) {
 }
 
 // Devolve todos os motivos de uma vez, para a pessoa corrigir a linha uma vez só.
-export function validar({ linha, campos, torto }) {
+export function validar({ linha, campos, torto }, hoje = hojeEmBrasilia()) {
   if (torto) return { motivo: torto };
   const bruto = Object.fromEntries(COLUNAS.map((c, i) => [c, campos[i].trim()]));
   const contrato = bruto.contrato;
@@ -35,6 +35,9 @@ export function validar({ linha, campos, torto }) {
     credito === null && 'crédito fora do formato 150.000,00',
     !venda && 'data da venda inválida',
     !atualizado && 'data de atualização inválida',
+    // Um ano digitado errado (2062) venceria toda atualização futura do mesmo contrato.
+    venda > hoje && 'data da venda no futuro',
+    atualizado > hoje && 'data de atualização no futuro',
     venda && atualizado && atualizado < venda && 'atualização anterior à venda',
   ].filter(Boolean);
   if (motivos.length) return { motivo: motivos.join('; ') };
@@ -51,6 +54,8 @@ export function lerDinheiro(texto) {
   if (inteiros.length > 8 || Number(inteiros + centavos) === 0) return null;
   return `${inteiros}.${centavos}`;
 }
+
+const hojeEmBrasilia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 export function lerData(texto) {
   const brasileira = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);

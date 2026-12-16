@@ -19,7 +19,7 @@ export function criarFila(db, { minutos = 5, agora = () => new Date() } = {}) {
     const local = horaDeBrasilia(agora());
     // Quem chegou primeiro escolhe primeiro.
     for (const lead of db.todos("select id, segmento from leads where situacao = 'aguardando' order by recebido_em, id")) {
-      const { escolhido, avaliacao } = avaliar(db.todos(CARGA, { lead: lead.id }), lead, local);
+      const { escolhido, avaliacao } = avaliar(db.todos(CARGA, { lead: lead.id }), lead, local, minutos);
       if (escolhido) oferecer(lead.id, escolhido, avaliacao);
       else anotarEspera(lead.id, avaliacao);
     }

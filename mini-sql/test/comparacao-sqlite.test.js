@@ -64,6 +64,8 @@ const consultas = linhasDe(`
   select segmento, count(distinct credito) from vendas group by segmento
   select mes, segmento, count(*) from vendas group by mes, segmento
   select upper(segmento) as s, count(*) as n from vendas group by s having count(*) > 1
+  select substr('abcdef', -9), substr('abcdef', -6), substr('abcdef', -2), substr('abcdef', -1), substr('abcdef', 0), substr('abcdef', 1), substr('abcdef', 6), substr('abcdef', 9)
+  select substr('abcdef', -9, -3), substr('abcdef', -9, -1), substr('abcdef', -9, 0), substr('abcdef', -9, 2), substr('abcdef', -9, 5), substr('abcdef', -6, -3), substr('abcdef', -6, -1), substr('abcdef', -6, 0), substr('abcdef', -6, 2), substr('abcdef', -6, 5), substr('abcdef', -2, -3), substr('abcdef', -2, -1), substr('abcdef', -2, 0), substr('abcdef', -2, 2), substr('abcdef', -2, 5), substr('abcdef', 0, -3), substr('abcdef', 0, -1), substr('abcdef', 0, 0), substr('abcdef', 0, 2), substr('abcdef', 0, 5), substr('abcdef', 1, -3), substr('abcdef', 1, -1), substr('abcdef', 1, 0), substr('abcdef', 1, 2), substr('abcdef', 1, 5), substr('abcdef', 3, -3), substr('abcdef', 3, -1), substr('abcdef', 3, 0), substr('abcdef', 3, 2), substr('abcdef', 3, 5), substr('abcdef', 9, -3), substr('abcdef', 9, -1), substr('abcdef', 9, 0), substr('abcdef', 9, 2), substr('abcdef', 9, 5)
   select substr(mes, 6) as m, sum(credito) / count(credito) as media from vendas group by 1
   select segmento from vendas group by segmento having sum(credito) > 100 and count(*) >= 2
   select c.unidade, count(v.id) as vendas, coalesce(sum(v.credito), 0) as total from consultores c left join vendas v on v.consultor_id = c.id group by c.unidade

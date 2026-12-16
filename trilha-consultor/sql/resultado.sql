@@ -4,6 +4,9 @@
 -- mundo vendeu mais, com ou sem curso. Por isso cada pessoa que concluiu é
 -- comparada com quem não tinha concluído, exatamente nas mesmas datas.
 --
+-- Cada conclusão vira uma janela, com uma linha por pessoa. A diferença é feita dentro da
+-- janela, em src/analise.js: tirar antes a média de cada pessoa misturaria épocas diferentes.
+--
 -- Parâmetros: :trilha e :dias (tamanho da janela antes e depois).
 with conclusoes as (
   select usuario_id, min(date(em)) as dia
@@ -22,7 +25,7 @@ janelas as (
      and date(c.dia, '+' || :dias || ' days') <= date(p.ate, '+1 day')
 ),
 comparados as (
-  select j.dia, j.inicio, j.fim, u.id as pessoa, u.id = j.usuario_id as fez
+  select j.usuario_id as janela, j.dia, j.inicio, j.fim, u.id as pessoa, u.id = j.usuario_id as fez
     from janelas j
     join usuarios u on u.perfil = 'consultor'
    where (u.id = j.usuario_id
@@ -30,17 +33,11 @@ comparados as (
      -- Quem entrou ou saiu no meio da janela teria dias sem vendas que não são dias fracos.
      and (u.entrou_em is null or u.entrou_em <= j.inicio)
      and (u.saiu_em is null or u.saiu_em >= j.fim)
-),
-contagem as (
-  select c.pessoa, c.fez,
-         (select count(*) from vendas v
-           where v.usuario_id = c.pessoa and v.vendida_em >= c.inicio and v.vendida_em < c.dia) as antes,
-         (select count(*) from vendas v
-           where v.usuario_id = c.pessoa and v.vendida_em >= c.dia and v.vendida_em < c.fim)    as depois
-    from comparados c
 )
--- Quem não fez aparece em várias janelas; a média deixa uma linha por pessoa.
-select pessoa, fez, avg(antes) as antes, avg(depois) as depois
-  from contagem
- group by pessoa, fez
- order by fez desc, pessoa;
+select c.janela, c.pessoa, c.fez,
+       (select count(*) from vendas v
+         where v.usuario_id = c.pessoa and v.vendida_em >= c.inicio and v.vendida_em < c.dia) as antes,
+       (select count(*) from vendas v
+         where v.usuario_id = c.pessoa and v.vendida_em >= c.dia and v.vendida_em < c.fim)    as depois
+  from comparados c
+ order by c.janela, c.fez desc, c.pessoa;
