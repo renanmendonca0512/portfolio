@@ -19,6 +19,11 @@ Contato: renanferrar2021@gmail.com
 | [Esteira de Dados](esteira-dados) ([abrir](https://renanmendonca0512.github.io/portfolio/esteira-dados/)) | Importa arquivos grandes e continua de onde parou, sem repetir nem perder linha | PostgreSQL |
 | [Trilha do Consultor](trilha-consultor) ([abrir](https://renanmendonca0512.github.io/portfolio/trilha-consultor/)) | Treinamentos com quiz, visão da equipe e medição do efeito nas vendas | SQLite |
 
+## Sistema completo
+
+[Ascenda](https://github.com/renanmendonca0512/ascenda-showcase): gestão comercial para equipes de consórcio, com rotina, funil,
+vendas, metas e relatórios. O código é privado; o link mostra as telas, com uma empresa fictícia.
+
 ## Os outros
 
 | Projeto | O que faz | Banco |
