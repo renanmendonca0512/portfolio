@@ -5,6 +5,8 @@
 Ferramentas para operações de consórcio: análise de dados, treinamento e rotina comercial.
 JavaScript de ponta a ponta, SQL sem ORM e só dados fictícios.
 
+Sou o [Renan Mendonça](https://github.com/renanmendonca0512). Venho de vendas e construo ferramentas para equipes comerciais.
+
 **[Ver a página com todos os projetos](https://renanmendonca0512.github.io/portfolio/)**
 
 ## Para começar
@@ -31,3 +33,8 @@ com PostgreSQL são testados também num servidor, com várias conexões disputa
 
 A Trilha e a Fila Justa são projetos de servidor. Para abrirem pelo link, a pasta [navegador](navegador) roda o mesmo
 código dentro da página, com o SQLite compilado para o navegador.
+
+## Como foi feito
+
+Usei inteligência artificial (Claude) para escrever o código, e os commits registram isso. Eu defini o objetivo, os
+requisitos e quais projetos entrariam.
