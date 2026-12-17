@@ -5,7 +5,7 @@
 Ferramentas para operações de consórcio: análise de dados, treinamento e rotina comercial.
 JavaScript de ponta a ponta, SQL sem ORM e só dados fictícios.
 
-Sou o [Renan Ferreira Mendonça](https://github.com/renanmendonca0512). Venho de vendas e construo ferramentas para equipes comerciais.
+Sou o [Renan Ferreira Mendonça](https://github.com/renanmendonca0512). Venho de vendas consultivas em consórcio e trabalho com dados e processos.
 Contato: renanferrar2021@gmail.com
 
 **[Ver a página com todos os projetos](https://renanmendonca0512.github.io/portfolio/)**
