@@ -6,7 +6,8 @@ import { criarFila } from './fila.js';
 const { porta, minutos, diasDeGuarda, ...opcoes } = configuracao();
 const db = abrirBanco(ARQUIVO);
 const fila = criarFila(db, { minutos });
-const servidor = criarApp(db, fila, opcoes).listen(porta, (erro) => {
+// A senha de demonstração é pública. Por isso, fora de produção só este computador acessa.
+const servidor = criarApp(db, fila, opcoes).listen(porta, process.env.HOST || (opcoes.producao ? undefined : '127.0.0.1'), (erro) => {
   if (erro) throw erro;
   console.log(`Fila Justa em http://localhost:${porta}`);
 });

@@ -78,7 +78,7 @@ Cada gráfico tem um botão **Ver SQL** com a consulta que rodou. As consultas e
 | Força bruta | Limite de tentativas, com a mesma resposta para e-mail que não existe |
 | Fórmula maliciosa no CSV | Texto iniciado por `=`, `+`, `-` ou `@` é neutralizado |
 
-Em produção, use HTTPS e `NODE_ENV=production`.
+Fora de produção, só o próprio computador acessa, porque a senha de demonstração é pública. Em produção, use HTTPS e `NODE_ENV=production`.
 
 ## Limites conhecidos
 

@@ -80,6 +80,7 @@ O `codigo` identifica o lead para quem envia. Se o envio for repetido, o mesmo l
 | Consultor juntar contatos e passar adiante | Nome e telefone só aparecem depois de aceitar |
 | Um perfil acessar o que é de outro | Permissão conferida no servidor; um teste percorre as rotas com cada perfil |
 | Abrir em produção com senha de demonstração | O programa não inicia sem segredo e senha próprios |
+| Acesso pela rede com a senha de demonstração | Fora de produção, só o próprio computador acessa |
 | XSS, CSRF e força bruta | Texto nunca vira HTML, CSP, cookie `SameSite=Strict`, origem conferida e limite de tentativas |
 
 ## Limites conhecidos

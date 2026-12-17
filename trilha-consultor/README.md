@@ -90,7 +90,7 @@ preciso sortear quem faz a trilha primeiro. A tela avisa isso.
 | CSRF | Cookie `SameSite=Strict` e conferência da origem |
 | Força bruta | Limite de tentativas de login |
 
-Em produção, use HTTPS e `NODE_ENV=production`.
+Fora de produção, só o próprio computador acessa, porque a senha de demonstração é pública. Em produção, use HTTPS e `NODE_ENV=production`.
 
 ## Limites conhecidos
 

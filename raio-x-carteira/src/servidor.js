@@ -3,12 +3,14 @@ import { criarApp } from './app.js';
 
 const porta = Number(process.env.PORT) || 4310;
 const banco = await abrirBanco(configuracaoDoBanco());
+const producao = process.env.NODE_ENV === 'production';
 const app = criarApp(banco, {
-  producao: process.env.NODE_ENV === 'production',
+  producao,
   proxies: Number(process.env.PROXIES) || 0,
 });
 
-const servidor = app.listen(porta, (erro) => {
+// A senha de demonstração é pública. Por isso, fora de produção só este computador acessa.
+const servidor = app.listen(porta, process.env.HOST || (producao ? undefined : '127.0.0.1'), (erro) => {
   if (erro) throw erro;
   console.log(`Raio-X da Carteira em http://localhost:${porta}`);
 });
