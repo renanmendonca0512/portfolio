@@ -5,7 +5,7 @@
 Ferramentas para operações de consórcio: análise de dados, treinamento e rotina comercial.
 JavaScript de ponta a ponta, SQL sem ORM e só dados fictícios.
 
-Sou o [Renan Mendonça](https://github.com/renanmendonca0512). Venho de vendas e construo ferramentas para equipes comerciais.
+Sou o [Renan Ferreira Mendonça](https://github.com/renanmendonca0512). Venho de vendas e construo ferramentas para equipes comerciais.
 Contato: renanferrar2021@gmail.com
 
 **[Ver a página com todos os projetos](https://renanmendonca0512.github.io/portfolio/)**
@@ -42,5 +42,6 @@ código dentro da página, com o SQLite compilado para o navegador.
 
 ## Como foi feito
 
-Usei inteligência artificial (Claude) para escrever o código, e os commits registram isso. Eu defini o objetivo, os
-requisitos e quais projetos entrariam.
+O código foi escrito com inteligência artificial (Claude Code), sob a minha condução, e os commits registram isso. Parti da rotina de uma operação de consórcio, que conheço de vendas. Defini o objetivo do portfólio e as exigências que valem para todos os projetos: segurança, SQL à vista, testes automáticos e só dados fictícios. Escolhi o que entrava e o que saía, pedi uma revisão crítica do conjunto e mandei corrigir o que ela apontou.
+
+Os testes rodam no GitHub a cada mudança, e o README de cada projeto traz as regras e os limites conhecidos.
