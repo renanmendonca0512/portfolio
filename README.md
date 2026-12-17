@@ -40,6 +40,18 @@ com PostgreSQL são testados também num servidor, com várias conexões disputa
 A Trilha e a Fila Justa são projetos de servidor. Para abrirem pelo link, a pasta [navegador](navegador) roda o mesmo
 código dentro da página, com o SQLite compilado para o navegador.
 
+## Segurança e proteção de dados
+
+Ferramenta de vendas lida com dados de clientes. Estas regras valem nos projetos, e todo dado aqui é fictício. Os
+detalhes estão na seção "Segurança" do README de cada um.
+
+- **Dado pessoal só quando precisa.** Na Fila Justa, o consultor só vê o nome e o telefone do cliente depois de aceitar o lead. Assim ninguém junta contatos para levar embora.
+- **Direito de apagar, como pede a LGPD.** Na Fila Justa, um botão apaga os dados de um cliente a pedido dele. Nome e telefone também somem sozinhos 180 dias depois do atendimento, sem estragar os números da equipe.
+- **Arquivo que não sai do computador.** Confere Planilha, Mini SQL e a versão online do Raio-X processam tudo no próprio navegador. Nenhuma planilha é enviada para um servidor.
+- **Senha que não vaza junto com o banco.** Senhas guardadas com scrypt e sal, e da sessão só o hash. Quem copiar o banco não consegue entrar. Senha provisória serve só para criar a definitiva.
+- **Cada um vê só o que é seu.** A permissão é conferida no servidor. O gestor de uma unidade não vê outra, nem mexendo no endereço da página, e testes automáticos percorrem as rotas com cada perfil.
+- **Ataques comuns barrados.** Injeção de SQL, XSS, CSRF e força bruta. Leads chegam com assinatura e não podem ser reenviados, e o CSV exportado não vira fórmula no Excel.
+
 ## Como foi feito
 
 O código foi escrito com inteligência artificial (Claude Code), sob a minha condução, e os commits registram isso. Parti da rotina de uma operação de consórcio, que conheço de vendas. Defini o objetivo do portfólio e as exigências que valem para todos os projetos: segurança, SQL à vista, testes automáticos e só dados fictícios. Escolhi o que entrava e o que saía, pedi uma revisão crítica do conjunto e mandei corrigir o que ela apontou.
